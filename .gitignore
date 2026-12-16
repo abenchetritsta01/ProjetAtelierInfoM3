@@ -1,0 +1,17 @@
+# ajout FdB pour ne pas sauvegarder la BdD fichiers H2
+/h2BdD/
+
+/target/
+.idea/
+.vscode/
+.settings
+.project
+.classpath
+
+*.iml
+.DS_Store
+
+# The following files are generated/updated by vaadin-maven-plugin
+node_modules/
+src/main/frontend/generated/
+vite.generated.ts
