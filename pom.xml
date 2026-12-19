@@ -159,4 +159,5 @@
             </snapshots>
         </pluginRepository>
     </pluginRepositories>
+    <name>ProjetAtelierInfoM3</name>
 </project>
