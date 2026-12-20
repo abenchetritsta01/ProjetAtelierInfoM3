@@ -95,7 +95,7 @@ public class Operation {
         return (equipement == null) ? null : equipement.getRefEquipement();
     }
 
-    public float getDureeOpreration() {
+    public float getDureeOperation() {
         return dureeOpreration;
     }
 
