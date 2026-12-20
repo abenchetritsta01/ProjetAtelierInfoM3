@@ -23,5 +23,10 @@ package fr.insa.toto.model;
  * @author Utilisateur
  */
 public enum EtatMachine {
+    DISPONIBLE,
+    OCCUPE,
+    PANNE,
+    MAINTENANCE
     
 }
+

@@ -23,5 +23,8 @@ package fr.insa.toto.model;
  * @author Utilisateur
  */
 public enum EtatOperateur {
+    DISPONIBLE,
+    OCCUPE,
+    ABSENT
     
 }

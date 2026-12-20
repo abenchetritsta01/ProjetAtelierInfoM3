@@ -23,5 +23,84 @@ package fr.insa.toto.model;
  * @author Utilisateur
  */
 public class Operation {
-    
+
+    private String refOperation;
+    private String dOperation;
+    private String type;               // type d'opération (Découpe, Perçage...) : une machine ne fait qu'un type
+    private Equipement equipement;     // la machine ou le poste qui réalise l'opération
+    private float dureeOpreration;     // durée en heures
+
+    public Operation() {
+    }
+
+    // Ancien constructeur (sans type) : conservé pour ne rien casser
+    public Operation(String refOperation, String dOperation,
+                     Equipement equipement, float dureeOpreration) {
+        this.refOperation = refOperation;
+        this.dOperation = dOperation;
+        this.equipement = equipement;
+        this.dureeOpreration = dureeOpreration;
+    }
+
+    // Nouveau constructeur, avec le type d'opération
+    public Operation(String refOperation, String dOperation, String type,
+                     Equipement equipement, float dureeOpreration) {
+        this(refOperation, dOperation, equipement, dureeOpreration);
+        this.type = type;
+    }
+
+    // Coût de l'opération = coût horaire de l'équipement x durée de l'opération
+    public float getCout() {
+        if (equipement == null) {
+            return 0;
+        }
+        return equipement.getCoutHoraire() * dureeOpreration;
+    }
+
+    //getter et setter
+    public String getRefOperation() {
+        return refOperation;
+    }
+
+    public void setRefOperation(String refOperation) {
+        this.refOperation = refOperation;
+    }
+
+    public String getdOperation() {
+        return dOperation;
+    }
+
+    public void setdOperation(String dOperation) {
+        this.dOperation = dOperation;
+    }
+
+    public String getType() {
+        return type;
+    }
+
+    public void setType(String type) {
+        this.type = type;
+    }
+
+    public Equipement getEquipement() {
+        return equipement;
+    }
+
+    public void setEquipement(Equipement equipement) {
+        this.equipement = equipement;
+    }
+
+    // Référence de l'équipement (comme dans la consigne)
+    public String getRefEquipement() {
+        return (equipement == null) ? null : equipement.getRefEquipement();
+    }
+
+    public float getDureeOpreration() {
+        return dureeOpreration;
+    }
+
+    public void setDureeOpreration(float dureeOpreration) {
+        this.dureeOpreration = dureeOpreration;
+    }
 }
+

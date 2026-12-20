@@ -23,5 +23,42 @@ package fr.insa.toto.model;
  * @author Utilisateur
  */
 public class Produit {
+
+    private String codeProduit;
+    private String dproduit;
+
+    public Produit() {
+    }
+    
+    public Produit(String codeProduit, String dproduit) {
+    this.codeProduit = codeProduit;
+    this.dproduit = dproduit;
+}
+
+    public void afficheProduit() {
+    }
+
+    public void modifierProduit() {
+    }
+
+    public void supprimerProduit() {
+    }
+    //getter et setter
+
+    public String getCodeProduit() {
+        return codeProduit;
+    }
+
+    public void setCodeProduit(String codeProduit) {
+        this.codeProduit = codeProduit;
+    }
+
+    public String getDproduit() {
+        return dproduit;
+    }
+
+    public void setDproduit(String dproduit) {
+        this.dproduit = dproduit;
+    }
     
 }
