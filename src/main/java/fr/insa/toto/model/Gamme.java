@@ -93,7 +93,7 @@ public class Gamme {
     public float dureeGamme() {
         float total = 0;
         for (Operation op : listeOperations) {
-            total += op.getDureeOperation();
+            total += op.getDureeOpreration();
         }
         return total;
     }
