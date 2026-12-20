@@ -20,7 +20,7 @@ package fr.insa.toto.fiabilite;
 
 /**
  *
- * @author Utilisateur
+ * @author Anne-Rose
  */
 public enum TypeEvenement {
     ARRET,        // "A" dans le carnet de maintenance

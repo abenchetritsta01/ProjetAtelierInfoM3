@@ -20,7 +20,7 @@ package fr.insa.toto.fiabilite;
 
 /**
  *
- * @author Utilisateur
+ * @author Anne-Rose
  */
 // Le résultat du calcul pour une machine
 public class ResultatFiabilite {

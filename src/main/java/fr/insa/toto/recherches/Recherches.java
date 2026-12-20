@@ -6,7 +6,7 @@ package fr.insa.toto.recherches;
 
 /**
  *
- * @author Utilisateur
+ * @author Anne-Rose
  */
 import fr.insa.toto.model.EtatMachine;
 import fr.insa.toto.model.EtatOperateur;

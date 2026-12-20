@@ -20,7 +20,7 @@ package fr.insa.toto.demo;
 
 /**
  *
- * @author Utilisateur
+ * @author Anne-Rose
  */
 import fr.insa.toto.model.Gamme;
 import fr.insa.toto.model.Machine;

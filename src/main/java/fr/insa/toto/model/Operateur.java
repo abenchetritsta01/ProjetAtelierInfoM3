@@ -20,7 +20,7 @@ package fr.insa.toto.model;
 
 /**
  *
- * @author Utilisateur
+ * @author Anne-Rose
  */
 import java.util.ArrayList;
 

@@ -20,7 +20,7 @@ package fr.insa.toto.fiabilite;
 
 /**
  *
- * @author Utilisateur
+ * @author Anne-Rose
  */
 import java.time.LocalDateTime;
 
