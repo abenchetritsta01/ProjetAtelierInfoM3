@@ -22,7 +22,6 @@ package fr.insa.toto.model;
  *
  * @author Anne-Rose
  */
-
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -204,6 +203,245 @@ public class Atelier {
             }
         }
         machines.remove(m);
+    }
+
+    // ===================== Postes =====================
+    // Un poste est un groupe de machines. On le crée à partir des références des machines.
+
+    // Renvoie le poste de cette référence, ou null s'il n'existe pas
+    public Poste trouverPoste(String ref) {
+        for (Poste p : postes) {
+            if (memeRef(p.getRefPoste(), ref)) {
+                return p;
+            }
+        }
+        return null;
+    }
+
+    public Poste creerPoste(String ref, String designation, List<String> refsMachines) {
+        exigerTexte(ref, "La référence du poste");
+        exigerTexte(designation, "La désignation du poste");
+        if (referenceEquipementExiste(ref)) {
+            throw new IllegalArgumentException("La référence « " + ref.trim()
+                    + " » existe déjà (une machine ou un poste l'utilise).");
+        }
+        if (refsMachines == null || refsMachines.isEmpty()) {
+            throw new IllegalArgumentException("Un poste doit contenir au moins une machine.");
+        }
+        Poste poste = new Poste(ref.trim(), designation.trim());
+        for (String refMachine : refsMachines) {
+            Machine m = trouverMachine(refMachine);
+            if (m == null) {
+                throw new IllegalArgumentException("Machine introuvable : " + refMachine);
+            }
+            poste.ajouterMachine(m);
+        }
+        postes.add(poste);
+        return poste;
+    }
+
+    public void modifierPoste(String ref, String designation) {
+        Poste p = trouverPoste(ref);
+        if (p == null) {
+            throw new IllegalArgumentException("Poste introuvable : " + ref);
+        }
+        exigerTexte(designation, "La désignation du poste");
+        p.setdPoste(designation.trim());
+    }
+
+    public void ajouterMachineAuPoste(String refPoste, String refMachine) {
+        Poste p = trouverPoste(refPoste);
+        if (p == null) {
+            throw new IllegalArgumentException("Poste introuvable : " + refPoste);
+        }
+        Machine m = trouverMachine(refMachine);
+        if (m == null) {
+            throw new IllegalArgumentException("Machine introuvable : " + refMachine);
+        }
+        if (p.getListeMachines().contains(m)) {
+            throw new IllegalArgumentException("La machine " + m.getRefMachine()
+                    + " fait déjà partie du poste " + p.getRefPoste() + ".");
+        }
+        p.ajouterMachine(m);
+    }
+
+    public void retirerMachineDuPoste(String refPoste, String refMachine) {
+        Poste p = trouverPoste(refPoste);
+        if (p == null) {
+            throw new IllegalArgumentException("Poste introuvable : " + refPoste);
+        }
+        Machine m = trouverMachine(refMachine);
+        if (m == null || !p.getListeMachines().contains(m)) {
+            throw new IllegalArgumentException("La machine " + refMachine
+                    + " ne fait pas partie du poste " + p.getRefPoste() + ".");
+        }
+        if (p.getListeMachines().size() == 1) {
+            throw new IllegalArgumentException("Un poste doit garder au moins une machine : "
+                    + "supprime plutôt le poste " + p.getRefPoste() + ".");
+        }
+        p.retirerMachine(m);
+    }
+
+    public void supprimerPoste(String ref) {
+        Poste p = trouverPoste(ref);
+        if (p == null) {
+            throw new IllegalArgumentException("Poste introuvable : " + ref);
+        }
+        for (Operation op : operations) {
+            if (memeRef(op.getRefEquipement(), p.getRefPoste())) {
+                throw new IllegalArgumentException("Impossible de supprimer le poste "
+                        + p.getRefPoste() + " : l'opération " + op.getRefOperation() + " l'utilise.");
+            }
+        }
+        postes.remove(p);
+    }
+
+    // ===================== Produits =====================
+
+    // Renvoie le produit de ce code, ou null s'il n'existe pas
+    public Produit trouverProduit(String code) {
+        for (Produit p : produits) {
+            if (memeRef(p.getCodeProduit(), code)) {
+                return p;
+            }
+        }
+        return null;
+    }
+
+    public void ajouterProduit(Produit produit) {
+        if (produit == null) {
+            throw new IllegalArgumentException("Il n'y a pas de produit à ajouter.");
+        }
+        exigerTexte(produit.getCodeProduit(), "Le code du produit");
+        exigerTexte(produit.getDproduit(), "La désignation du produit");
+        if (trouverProduit(produit.getCodeProduit()) != null) {
+            throw new IllegalArgumentException("Le code produit « " + produit.getCodeProduit().trim()
+                    + " » existe déjà.");
+        }
+        produit.setCodeProduit(produit.getCodeProduit().trim());
+        produits.add(produit);
+    }
+
+    // Le code ne change pas : c'est lui qui identifie le produit
+    public void modifierProduit(String code, String designation) {
+        Produit p = trouverProduit(code);
+        if (p == null) {
+            throw new IllegalArgumentException("Produit introuvable : " + code);
+        }
+        exigerTexte(designation, "La désignation du produit");
+        p.setDproduit(designation.trim());
+    }
+
+    public void supprimerProduit(String code) {
+        Produit p = trouverProduit(code);
+        if (p == null) {
+            throw new IllegalArgumentException("Produit introuvable : " + code);
+        }
+        for (Gamme g : gammes) {
+            if (g.getProduit() != null && memeRef(g.getProduit().getCodeProduit(), p.getCodeProduit())) {
+                throw new IllegalArgumentException("Impossible de supprimer le produit "
+                        + p.getCodeProduit() + " : la gamme " + g.getRefGamme() + " le fabrique.");
+            }
+        }
+        produits.remove(p);
+    }
+
+    // ===================== Opérateurs =====================
+
+    // Renvoie l'opérateur de ce code, ou null s'il n'existe pas
+    public Operateur trouverOperateur(String code) {
+        for (Operateur o : operateurs) {
+            if (memeRef(o.getCode(), code)) {
+                return o;
+            }
+        }
+        return null;
+    }
+
+    public void ajouterOperateur(Operateur operateur) {
+        if (operateur == null) {
+            throw new IllegalArgumentException("Il n'y a pas d'opérateur à ajouter.");
+        }
+        exigerTexte(operateur.getCode(), "Le code de l'opérateur");
+        exigerTexte(operateur.getNom(), "Le nom de l'opérateur");
+        exigerTexte(operateur.getPrenom(), "Le prénom de l'opérateur");
+        if (operateur.getEtat() == null) {
+            throw new IllegalArgumentException("L'état de l'opérateur est obligatoire.");
+        }
+        if (trouverOperateur(operateur.getCode()) != null) {
+            throw new IllegalArgumentException("Le code opérateur « " + operateur.getCode().trim()
+                    + " » existe déjà.");
+        }
+        // Les machines qu'il sait utiliser doivent exister dans l'atelier
+        for (Machine m : operateur.getMachinesCompetentes()) {
+            if (trouverMachine(m.getRefMachine()) == null) {
+                throw new IllegalArgumentException("Machine introuvable : " + m.getRefMachine());
+            }
+        }
+        operateur.setCode(operateur.getCode().trim());
+        operateurs.add(operateur);
+    }
+
+    // Le code ne change pas : c'est lui qui identifie l'opérateur
+    public void modifierOperateur(String code, String nom, String prenom) {
+        Operateur o = trouverOperateur(code);
+        if (o == null) {
+            throw new IllegalArgumentException("Opérateur introuvable : " + code);
+        }
+        exigerTexte(nom, "Le nom de l'opérateur");
+        exigerTexte(prenom, "Le prénom de l'opérateur");
+        o.setNom(nom.trim());
+        o.setPrenom(prenom.trim());
+    }
+
+    public void changerEtatOperateur(String code, EtatOperateur etat) {
+        Operateur o = trouverOperateur(code);
+        if (o == null) {
+            throw new IllegalArgumentException("Opérateur introuvable : " + code);
+        }
+        if (etat == null) {
+            throw new IllegalArgumentException("L'état de l'opérateur est obligatoire.");
+        }
+        o.setEtat(etat);
+    }
+
+    public void ajouterCompetence(String codeOperateur, String refMachine) {
+        Operateur o = trouverOperateur(codeOperateur);
+        if (o == null) {
+            throw new IllegalArgumentException("Opérateur introuvable : " + codeOperateur);
+        }
+        Machine m = trouverMachine(refMachine);
+        if (m == null) {
+            throw new IllegalArgumentException("Machine introuvable : " + refMachine);
+        }
+        if (o.estCompetentSur(m)) {
+            throw new IllegalArgumentException(o.getCode() + " sait déjà utiliser la machine "
+                    + m.getRefMachine() + ".");
+        }
+        o.ajouterCompetence(m);
+    }
+
+    public void retirerCompetence(String codeOperateur, String refMachine) {
+        Operateur o = trouverOperateur(codeOperateur);
+        if (o == null) {
+            throw new IllegalArgumentException("Opérateur introuvable : " + codeOperateur);
+        }
+        ArrayList<Machine> competences = o.getMachinesCompetentes();
+        for (int i = competences.size() - 1; i >= 0; i--) {
+            if (memeRef(competences.get(i).getRefMachine(), refMachine)) {
+                competences.remove(i);
+                return;
+            }
+        }
+        throw new IllegalArgumentException(o.getCode() + " ne sait pas utiliser la machine " + refMachine + ".");
+    }
+
+    public void supprimerOperateur(String code) {
+        Operateur o = trouverOperateur(code);
+        if (o == null) {
+            throw new IllegalArgumentException("Opérateur introuvable : " + code);
+        }
+        operateurs.remove(o);
     }
 
     // ===================== Outils internes =====================
