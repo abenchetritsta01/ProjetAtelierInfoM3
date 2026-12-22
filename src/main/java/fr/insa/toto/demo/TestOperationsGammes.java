@@ -167,7 +167,7 @@ public class TestOperationsGammes {
     private static void afficherOperations(Atelier atelier) {
         for (Operation op : atelier.getOperations()) {
             System.out.println("  - " + op.getRefOperation() + " (" + op.getdOperation() + ") : type " + op.getType()
-                    + ", équipement " + op.getRefEquipement() + ", durée " + op.getDureeOpreration() + " h");
+                    + ", équipement " + op.getRefEquipement() + ", durée " + op.getDureeOperation() + " h");
         }
     }
 
@@ -185,3 +185,4 @@ public class TestOperationsGammes {
                 g.getRefGamme(), g.getProduit().getCodeProduit(), ops, eqs, g.coutGamme(), g.dureeGamme()));
     }
 }
+

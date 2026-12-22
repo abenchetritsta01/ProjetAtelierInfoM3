@@ -444,7 +444,224 @@ public class Atelier {
         operateurs.remove(o);
     }
 
+    // ===================== Opérations =====================
+    // Une opération est réalisée par une machine ou un poste (l'« équipement »).
+
+    // Renvoie l'opération de cette référence, ou null si elle n'existe pas
+    public Operation trouverOperation(String ref) {
+        for (Operation op : operations) {
+            if (memeRef(op.getRefOperation(), ref)) {
+                return op;
+            }
+        }
+        return null;
+    }
+
+    public Operation creerOperation(String ref, String designation, String type,
+                                    String refEquipement, float duree) {
+        exigerTexte(ref, "La référence de l'opération");
+        if (trouverOperation(ref) != null) {
+            throw new IllegalArgumentException("La référence d'opération « " + ref.trim()
+                    + " » existe déjà.");
+        }
+        Equipement equipement = verifierChampsOperation(designation, type, refEquipement, duree);
+        Operation op = new Operation(ref.trim(), designation.trim(), type.trim(), equipement, duree);
+        operations.add(op);
+        return op;
+    }
+
+    // La référence ne change pas : c'est elle qui identifie l'opération
+    public void modifierOperation(String ref, String designation, String type,
+                                  String refEquipement, float duree) {
+        Operation op = trouverOperation(ref);
+        if (op == null) {
+            throw new IllegalArgumentException("Opération introuvable : " + ref);
+        }
+        Equipement equipement = verifierChampsOperation(designation, type, refEquipement, duree);
+        op.setdOperation(designation.trim());
+        op.setType(type.trim());
+        op.setEquipement(equipement);
+        op.setDureeOpreration(duree);
+        // Si l'équipement a changé, la liste des équipements des gammes concernées doit suivre
+        for (Gamme g : gammes) {
+            recalculerEquipements(g);
+        }
+    }
+
+    public void supprimerOperation(String ref) {
+        Operation op = trouverOperation(ref);
+        if (op == null) {
+            throw new IllegalArgumentException("Opération introuvable : " + ref);
+        }
+        for (Gamme g : gammes) {
+            for (Operation o : g.getListeOperations()) {
+                if (memeRef(o.getRefOperation(), op.getRefOperation())) {
+                    throw new IllegalArgumentException("Impossible de supprimer l'opération "
+                            + op.getRefOperation() + " : la gamme " + g.getRefGamme() + " l'utilise.");
+                }
+            }
+        }
+        operations.remove(op);
+    }
+
+    // ===================== Gammes =====================
+    // Une gamme fabrique un produit grâce à une suite ordonnée d'opérations.
+
+    // Renvoie la gamme de cette référence, ou null si elle n'existe pas
+    public Gamme trouverGamme(String ref) {
+        for (Gamme g : gammes) {
+            if (memeRef(g.getRefGamme(), ref)) {
+                return g;
+            }
+        }
+        return null;
+    }
+
+    // Les opérations sont données dans l'ordre où elles s'enchaînent
+    public Gamme creerGamme(String ref, String codeProduit, List<String> refsOperations) {
+        exigerTexte(ref, "La référence de la gamme");
+        if (trouverGamme(ref) != null) {
+            throw new IllegalArgumentException("La référence de gamme « " + ref.trim()
+                    + " » existe déjà.");
+        }
+        Produit produit = trouverProduit(codeProduit);
+        if (produit == null) {
+            throw new IllegalArgumentException("Produit introuvable : " + codeProduit);
+        }
+        if (refsOperations == null || refsOperations.isEmpty()) {
+            throw new IllegalArgumentException("Une gamme doit contenir au moins une opération.");
+        }
+        Gamme gamme = new Gamme(ref.trim());
+        gamme.setProduit(produit);
+        for (String refOperation : refsOperations) {
+            Operation op = trouverOperation(refOperation);
+            if (op == null) {
+                throw new IllegalArgumentException("Opération introuvable : " + refOperation);
+            }
+            if (gamme.getListeOperations().contains(op)) {
+                throw new IllegalArgumentException("L'opération " + op.getRefOperation()
+                        + " apparaît deux fois dans la gamme.");
+            }
+            gamme.ajouterOperation(op);
+        }
+        gammes.add(gamme);
+        return gamme;
+    }
+
+    // Change le produit fabriqué par la gamme
+    public void modifierGamme(String ref, String codeProduit) {
+        Gamme g = trouverGamme(ref);
+        if (g == null) {
+            throw new IllegalArgumentException("Gamme introuvable : " + ref);
+        }
+        Produit produit = trouverProduit(codeProduit);
+        if (produit == null) {
+            throw new IllegalArgumentException("Produit introuvable : " + codeProduit);
+        }
+        g.setProduit(produit);
+    }
+
+    // L'opération est ajoutée à la fin de la gamme
+    public void ajouterOperationALaGamme(String refGamme, String refOperation) {
+        Gamme g = trouverGamme(refGamme);
+        if (g == null) {
+            throw new IllegalArgumentException("Gamme introuvable : " + refGamme);
+        }
+        Operation op = trouverOperation(refOperation);
+        if (op == null) {
+            throw new IllegalArgumentException("Opération introuvable : " + refOperation);
+        }
+        if (g.getListeOperations().contains(op)) {
+            throw new IllegalArgumentException("L'opération " + op.getRefOperation()
+                    + " fait déjà partie de la gamme " + g.getRefGamme() + ".");
+        }
+        g.ajouterOperation(op);
+    }
+
+    public void retirerOperationDeLaGamme(String refGamme, String refOperation) {
+        Gamme g = trouverGamme(refGamme);
+        if (g == null) {
+            throw new IllegalArgumentException("Gamme introuvable : " + refGamme);
+        }
+        Operation op = trouverOperation(refOperation);
+        if (op == null || !g.getListeOperations().contains(op)) {
+            throw new IllegalArgumentException("L'opération " + refOperation
+                    + " ne fait pas partie de la gamme " + g.getRefGamme() + ".");
+        }
+        if (g.getListeOperations().size() == 1) {
+            throw new IllegalArgumentException("Une gamme doit garder au moins une opération : "
+                    + "supprime plutôt la gamme " + g.getRefGamme() + ".");
+        }
+        g.getListeOperations().remove(op);
+        recalculerEquipements(g);
+    }
+
+    public void supprimerGamme(String ref) {
+        Gamme g = trouverGamme(ref);
+        if (g == null) {
+            throw new IllegalArgumentException("Gamme introuvable : " + ref);
+        }
+        gammes.remove(g);
+    }
+
     // ===================== Outils internes =====================
+
+    // Renvoie l'équipement (machine ou poste) de cette référence, ou null s'il n'existe pas
+    public Equipement trouverEquipement(String ref) {
+        Machine m = trouverMachine(ref);
+        if (m != null) {
+            return m;
+        }
+        return trouverPoste(ref);
+    }
+
+    // Vérifie les champs d'une opération et renvoie l'équipement qui la réalise
+    private Equipement verifierChampsOperation(String designation, String type,
+                                               String refEquipement, float duree) {
+        exigerTexte(designation, "La désignation de l'opération");
+        exigerTexte(type, "Le type de l'opération");
+        if (duree <= 0) {
+            throw new IllegalArgumentException("La durée de l'opération doit être supérieure à 0.");
+        }
+        Equipement equipement = trouverEquipement(refEquipement);
+        if (equipement == null) {
+            throw new IllegalArgumentException("Équipement introuvable : " + refEquipement);
+        }
+        // Une machine ne réalise qu'un seul type d'opération : le type doit correspondre
+        if (equipement instanceof Machine) {
+            Machine m = (Machine) equipement;
+            if (!memeRef(m.getType(), type)) {
+                throw new IllegalArgumentException("La machine " + m.getRefMachine() + " est de type « "
+                        + m.getType() + " » : elle ne peut pas réaliser une opération de type « "
+                        + type.trim() + " ».");
+            }
+        } else if (equipement instanceof Poste) {
+            Poste p = (Poste) equipement;
+            boolean trouve = false;
+            for (Machine m : p.getListeMachines()) {
+                if (memeRef(m.getType(), type)) {
+                    trouve = true;
+                }
+            }
+            if (!trouve) {
+                throw new IllegalArgumentException("Le poste " + p.getRefPoste()
+                        + " ne contient aucune machine de type « " + type.trim() + " ».");
+            }
+        }
+        return equipement;
+    }
+
+    // Remet la liste des équipements d'une gamme d'accord avec ses opérations
+    private void recalculerEquipements(Gamme g) {
+        ArrayList<Equipement> equipements = g.getListeEquipements();
+        equipements.clear();
+        for (Operation op : g.getListeOperations()) {
+            Equipement e = op.getEquipement();
+            if (e != null && !equipements.contains(e)) {
+                equipements.add(e);
+            }
+        }
+    }
 
     // Une référence d'équipement est unique, qu'on soit une machine ou un poste
     private boolean referenceEquipementExiste(String ref) {
@@ -481,4 +698,3 @@ public class Atelier {
         }
     }
 }
-
