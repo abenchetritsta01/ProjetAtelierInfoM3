@@ -17,6 +17,10 @@ import fr.insa.toto.model.Operation;
 import fr.insa.toto.model.Produit;
 import java.util.ArrayList;
 import java.util.List;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 
 // Les recherches demandées par la consigne. Chaque méthode reçoit les listes à parcourir
 // (plus tard, ces listes viendront de la base de données).
@@ -81,6 +85,132 @@ public class Recherches {
             }
         }
         return resultat;
+    }
+    // recherche des produits par code ou désignation
+    public static List<Produit> rechercherProduits(Connection con, String texte)
+            throws SQLException {
+
+        List<Produit> resultat = new ArrayList<>();
+        String critere = "%" + (texte == null ? "" : texte.trim()) + "%";
+
+        try (PreparedStatement pst = con.prepareStatement(
+                "SELECT CodeProduit FROM Produit "
+                + "WHERE CodeProduit LIKE ? OR dProduit LIKE ?")) {
+
+            pst.setString(1, critere);
+            pst.setString(2, critere);
+
+            try (ResultSet rs = pst.executeQuery()) {
+                while (rs.next()) {
+                    resultat.add(Produit.findByRef(con, rs.getString(1)));
+                }
+            }
+        }
+
+        return resultat;
+    }
+    // récup des machines dispo pour une opération
+    public static List<Machine> machinesDisponibles(
+            Connection con, Operation operation, int idAtelier)
+            throws SQLException {
+
+        List<Machine> resultat = new ArrayList<>();
+
+        try (PreparedStatement pst = con.prepareStatement(
+                "SELECT m.RefEquipement FROM Machine m "
+                + "JOIN Equipement e ON m.RefEquipement = e.RefEquipement "
+                + "WHERE m.Type = ? AND m.Etat = ? AND e.idAtelier = ?")) {
+
+            pst.setString(1, operation.getType());
+            pst.setString(2, "DISPONIBLE");
+            pst.setInt(3, idAtelier);
+
+            try (ResultSet rs = pst.executeQuery()) {
+                while (rs.next()) {
+                    resultat.add(Machine.findByRef(con, rs.getString(1)));
+                }
+            }
+        }
+
+        return resultat;
+    }
+    // récup des opérateurs compétents sur une machine
+    public static List<Operateur> operateursPour(
+            Connection con, Machine machine, boolean seulementDisponibles)
+            throws SQLException {
+
+        List<Operateur> resultat = new ArrayList<>();
+
+        try (PreparedStatement pst = con.prepareStatement(
+                "SELECT o.Code FROM Operateur o "
+                + "JOIN Operateur_Machine om ON o.Code = om.CodeOperateur "
+                + "WHERE om.RefMachine = ? "
+                + "AND (? = FALSE OR COALESCE(o.Etat, "
+                + "CASE WHEN o.Occupe = 1 THEN 'OCCUPE' "
+                + "ELSE 'DISPONIBLE' END) = 'DISPONIBLE')")) {
+
+            pst.setString(1, machine.getRefMachine());
+            pst.setBoolean(2, seulementDisponibles);
+
+            try (ResultSet rs = pst.executeQuery()) {
+                while (rs.next()) {
+                    resultat.add(Operateur.findByRef(con, rs.getString(1)));
+                }
+            }
+        }
+
+        return resultat;
+    }
+    // calcul de la durée totale en heures
+    public static float dureeGamme(Connection con, String refGamme)
+            throws SQLException {
+
+        try (PreparedStatement pst = con.prepareStatement(
+                "SELECT COALESCE(SUM(o.DureeOperation), 0) "
+                + "FROM Gamme_Operation go "
+                + "JOIN Operation o ON go.RefOperation = o.RefOperation "
+                + "WHERE go.RefGamme = ?")) {
+
+            pst.setString(1, refGamme);
+
+            try (ResultSet rs = pst.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getFloat(1);
+                }
+            }
+        }
+
+        return 0;
+    }
+    // calcul du coût total de la gamme
+    public static float coutGamme(Connection con, String refGamme)
+            throws SQLException {
+
+        String sql = "SELECT COALESCE(SUM(o.DureeOperation "
+                + "* COALESCE(m.Cout, pc.CoutPoste, 0)), 0) "
+                + "FROM Gamme_Operation go "
+                + "JOIN Operation o ON go.RefOperation = o.RefOperation "
+                + "LEFT JOIN Machine m ON o.RefEquipement = m.RefEquipement "
+                + "LEFT JOIN ("
+                + "SELECT pm.RefPoste, SUM(m2.Cout) AS CoutPoste "
+                + "FROM Poste_Machine pm "
+                + "JOIN Machine m2 ON pm.RefMachine = m2.RefEquipement "
+                + "GROUP BY pm.RefPoste"
+                + ") pc ON o.RefEquipement = pc.RefPoste "
+                + "WHERE go.RefGamme = ?";
+
+        try (PreparedStatement pst = con.prepareStatement(sql)) {
+
+            pst.setString(1, refGamme);
+
+            try (ResultSet rs = pst.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getFloat(1);
+                }
+            }
+        }
+
+        return 0;
     }
 }
 

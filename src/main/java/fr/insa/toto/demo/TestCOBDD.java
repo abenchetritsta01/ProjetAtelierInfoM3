@@ -20,6 +20,7 @@ package fr.insa.toto.demo;
 
 import fr.insa.beuvron.utils.database.ConnectionPool;
 import fr.insa.toto.model.*;
+import fr.insa.toto.recherches.Recherches;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.Collections;
@@ -146,6 +147,34 @@ public class TestCOBDD {
                         && gamme.getListeOperations().get(0)
                                 .getRefOperation().equals(op2.getRefOperation()),
                         "Gamme et ordre des operations");
+
+                // test recherche produit
+                verifier(Recherches.rechercherProduits(con, pr.getCodeProduit())
+                        .size() == 1, "Recherche produit");
+
+                // test machines disponibles
+                var machinesDispo = Recherches.machinesDisponibles(con, op1, id);
+
+                verifier(machinesDispo.size() == 1
+                        && machinesDispo.get(0).getRefMachine()
+                                .equals(m2.getRefMachine()),
+                        "Machines disponibles");
+
+                // test opérateurs compétents
+                verifier(Recherches.operateursPour(con, m1, false)
+                        .size() == 1, "Operateurs competents");
+
+                // test opérateur absent
+                verifier(Recherches.operateursPour(con, m1, true)
+                        .isEmpty(), "Disponibilite operateur");
+
+                // test durée de la gamme
+                verifier(Recherches.dureeGamme(con, g.getRefGamme())
+                        == 4, "Duree gamme");
+
+                // test coût de la gamme
+                verifier(Recherches.coutGamme(con, g.getRefGamme())
+                        == 160, "Cout gamme");
 
                 // test des suppr dans l'ordre des dépendances
                 g.deleteInDB(con);
