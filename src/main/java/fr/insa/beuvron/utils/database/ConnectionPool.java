@@ -40,11 +40,11 @@ public class ConnectionPool {
     /**
      * permet de selectionner le SGBD utilisé
      */
-    public static SGBDPossibles SGBD = SGBDPossibles.H2FILE;
+    public static SGBDPossibles SGBD = SGBDPossibles.MYSQL;
 
     // à modifier
-    public static String LOGIN_SUR_SERVEUR_M3 = "m3_fdebertranddeb01";
-    public static String PASS_SUR_SERVEUR_M3 = "donnez le votre";
+    public static String LOGIN_SUR_SERVEUR_M3 = "m3_ebonny01";
+    public static String PASS_SUR_SERVEUR_M3 ="364cbe27";
     
     private static HikariConfig config = new HikariConfig();
     private static HikariDataSource ds;
