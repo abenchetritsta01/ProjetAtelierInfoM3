@@ -23,6 +23,10 @@ package fr.insa.toto.model;
  * @author Anne-Rose
  */
 import java.util.ArrayList;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 
 public class Gamme {
 
@@ -129,5 +133,115 @@ public class Gamme {
 
     public void setListeEquipements(ArrayList<Equipement> listeEquipements) {
         this.listeEquipements = listeEquipements;
+    }
+    // ajout de la gamme
+    public void saveInDB(Connection con) throws SQLException {
+        try (PreparedStatement pst = con.prepareStatement(
+                "INSERT INTO Gamme (RefGamme, CodeProduit) VALUES (?, ?)")) {
+
+            pst.setString(1, getRefGamme());
+            pst.setString(2, getProduit() == null
+                    ? null : getProduit().getCodeProduit());
+            pst.executeUpdate();
+        }
+
+        saveOperations(con);
+    }
+
+    // maj des opérations et de leur ordre
+    private void saveOperations(Connection con) throws SQLException {
+        try (PreparedStatement pst = con.prepareStatement(
+                "DELETE FROM Gamme_Operation WHERE RefGamme = ?")) {
+            pst.setString(1, getRefGamme());
+            pst.executeUpdate();
+        }
+
+        try (PreparedStatement pst = con.prepareStatement(
+                "INSERT INTO Gamme_Operation "
+                + "(RefGamme, RefOperation, OrdreOperation) VALUES (?, ?, ?)")) {
+
+            int ordre = 1;
+
+            for (Operation op : getListeOperations()) {
+                pst.setString(1, getRefGamme());
+                pst.setString(2, op.getRefOperation());
+                pst.setInt(3, ordre);
+                pst.executeUpdate();
+
+                ordre++;
+            }
+        }
+    }
+
+    // modif de la gamme
+    public void updateInDB(Connection con) throws SQLException {
+        try (PreparedStatement pst = con.prepareStatement(
+                "UPDATE Gamme SET CodeProduit = ? WHERE RefGamme = ?")) {
+
+            pst.setString(1, getProduit() == null
+                    ? null : getProduit().getCodeProduit());
+            pst.setString(2, getRefGamme());
+            pst.executeUpdate();
+        }
+
+        saveOperations(con);
+    }
+
+    // suppr de la gamme
+    public void deleteInDB(Connection con) throws SQLException {
+        try (PreparedStatement pst = con.prepareStatement(
+                "DELETE FROM Gamme_Operation WHERE RefGamme = ?")) {
+            pst.setString(1, getRefGamme());
+            pst.executeUpdate();
+        }
+
+        try (PreparedStatement pst = con.prepareStatement(
+                "DELETE FROM Gamme WHERE RefGamme = ?")) {
+            pst.setString(1, getRefGamme());
+            pst.executeUpdate();
+        }
+    }
+
+    // récup de la gamme et de ses opérations
+    public static Gamme findByRef(Connection con, String ref)
+            throws SQLException {
+
+        Gamme g;
+
+        try (PreparedStatement pst = con.prepareStatement(
+                "SELECT * FROM Gamme WHERE RefGamme = ?")) {
+
+            pst.setString(1, ref);
+
+            try (ResultSet rs = pst.executeQuery()) {
+                if (!rs.next()) {
+                    return null;
+                }
+
+                g = new Gamme(ref);
+
+                String code = rs.getString("CodeProduit");
+
+                if (code != null) {
+                    g.setProduit(Produit.findByRef(con, code));
+                }
+            }
+        }
+
+        try (PreparedStatement pst = con.prepareStatement(
+                "SELECT RefOperation FROM Gamme_Operation "
+                + "WHERE RefGamme = ? ORDER BY OrdreOperation")) {
+
+            pst.setString(1, ref);
+
+            try (ResultSet rs = pst.executeQuery()) {
+                while (rs.next()) {
+                    g.ajouterOperation(
+                            Operation.findByRef(con, rs.getString("RefOperation")));
+                }
+            }
+        }
+
+        return g;
     }
 }

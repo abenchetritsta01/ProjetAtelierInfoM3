@@ -22,10 +22,24 @@ package fr.insa.toto.model;
  *
  * @author Anne-Rose
  */
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
+
 public abstract class Equipement {
 
     private String refEquipement;
     private String dEquipement;
+    // id de l'atelier associé
+    private int idAtelier = 1;
+
+    public int getIdAtelier() {
+        return idAtelier;
+    }
+
+    public void setIdAtelier(int idAtelier) {
+        this.idAtelier = idAtelier;
+    }
 
     public Equipement() {
     }
@@ -54,5 +68,38 @@ public abstract class Equipement {
 
     public void setdEquipement(String dEquipement) {
         this.dEquipement = dEquipement;
+    }
+    // ajout de l'équipement dans la bdd
+    public void saveInDB(Connection con) throws SQLException {
+        try (PreparedStatement insert = con.prepareStatement(
+                "INSERT INTO Equipement (RefEquipement, idAtelier, dEquipement) VALUES (?, ?, ?)")) {
+
+            insert.setString(1, this.getRefEquipement());
+            insert.setInt(2, this.getIdAtelier());
+            insert.setString(3, this.getdEquipement());
+            insert.executeUpdate();
+        }
+    }
+
+    // modif de l'équipement
+    public void updateInDB(Connection con) throws SQLException {
+        try (PreparedStatement update = con.prepareStatement(
+                "UPDATE Equipement SET idAtelier = ?, dEquipement = ? WHERE RefEquipement = ?")) {
+
+            update.setInt(1, this.getIdAtelier());
+            update.setString(2, this.getdEquipement());
+            update.setString(3, this.getRefEquipement());
+            update.executeUpdate();
+        }
+    }
+
+    // suppr de l'équipement
+    public void deleteInDB(Connection con) throws SQLException {
+        try (PreparedStatement delete = con.prepareStatement(
+                "DELETE FROM Equipement WHERE RefEquipement = ?")) {
+
+            delete.setString(1, this.getRefEquipement());
+            delete.executeUpdate();
+        }
     }
 }

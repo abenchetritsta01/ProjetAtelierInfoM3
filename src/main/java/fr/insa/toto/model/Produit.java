@@ -22,6 +22,10 @@ package fr.insa.toto.model;
  *
  * @author Anne-Rose
  */
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 public class Produit {
 
     private String codeProduit;
@@ -60,5 +64,53 @@ public class Produit {
     public void setDproduit(String dproduit) {
         this.dproduit = dproduit;
     }
-    
+    // ajout du produit
+    public void saveInDB(Connection con) throws SQLException {
+        try (PreparedStatement pst = con.prepareStatement(
+                "INSERT INTO Produit (CodeProduit, dProduit) VALUES (?, ?)")) {
+            pst.setString(1, getCodeProduit());
+            pst.setString(2, getDproduit());
+            pst.executeUpdate();
+        }
+    }
+
+    // modif du produit
+    public void updateInDB(Connection con) throws SQLException {
+        try (PreparedStatement pst = con.prepareStatement(
+                "UPDATE Produit SET dProduit = ? WHERE CodeProduit = ?")) {
+            pst.setString(1, getDproduit());
+            pst.setString(2, getCodeProduit());
+            pst.executeUpdate();
+        }
+    }
+
+    // suppr du produit
+    public void deleteInDB(Connection con) throws SQLException {
+        try (PreparedStatement pst = con.prepareStatement(
+                "DELETE FROM Produit WHERE CodeProduit = ?")) {
+            pst.setString(1, getCodeProduit());
+            pst.executeUpdate();
+        }
+    }
+
+    // récup du produit
+    public static Produit findByRef(Connection con, String code)
+            throws SQLException {
+
+        try (PreparedStatement pst = con.prepareStatement(
+                "SELECT * FROM Produit WHERE CodeProduit = ?")) {
+
+            pst.setString(1, code);
+
+            try (ResultSet rs = pst.executeQuery()) {
+                if (rs.next()) {
+                    return new Produit(
+                            rs.getString("CodeProduit"),
+                            rs.getString("dProduit"));
+                }
+            }
+        }
+
+        return null;
+    }
 }

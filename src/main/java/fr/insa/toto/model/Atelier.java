@@ -25,7 +25,10 @@ package fr.insa.toto.model;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 /**
  * L'atelier : ses paramètres généraux (nom, adresse) et tout ce qu'il contient.
  * C'est dans cette classe que se font les ajouts, modifications et suppressions,
@@ -36,6 +39,16 @@ public class Atelier {
     // Paramètres généraux
     private String nom;
     private String adresse;
+    // identifiant de l'atelier dans la bdd
+    private int idAtelier = 1;
+
+    public int getIdAtelier() {
+        return idAtelier;
+    }
+
+    public void setIdAtelier(int idAtelier) {
+        this.idAtelier = idAtelier;
+    }
 
     // Le contenu de l'atelier. Le nombre de machines (ou d'opérateurs) n'est écrit nulle part :
     // c'est simplement la taille de la liste, donc il évolue quand on ajoute ou supprime.
@@ -696,5 +709,59 @@ public class Atelier {
         if (valeur == null || valeur.trim().isEmpty()) {
             throw new IllegalArgumentException(nomDuChamp + " ne peut pas être vide.");
         }
+    }
+    // ajout de l'atelier dans la bdd
+    public void saveInDB(Connection con) throws SQLException {
+        try (PreparedStatement insert = con.prepareStatement(
+                "INSERT INTO Atelier (idAtelier, Nom, Adresse) VALUES (?, ?, ?)")) {
+
+            insert.setInt(1, this.getIdAtelier());
+            insert.setString(2, this.getNom());
+            insert.setString(3, this.getAdresse());
+            insert.executeUpdate();
+        }
+    }
+    // modif des infos de l'atelier
+    public void updateInDB(Connection con) throws SQLException {
+        try (PreparedStatement update = con.prepareStatement(
+                "UPDATE Atelier SET Nom = ?, Adresse = ? WHERE idAtelier = ?")) {
+
+            update.setString(1, this.getNom());
+            update.setString(2, this.getAdresse());
+            update.setInt(3, this.getIdAtelier());
+            update.executeUpdate();
+        }
+    }
+    // suppr de l'atelier dans la bdd
+    public void deleteInDB(Connection con) throws SQLException {
+        try (PreparedStatement delete = con.prepareStatement(
+                "DELETE FROM Atelier WHERE idAtelier = ?")) {
+
+            delete.setInt(1, this.getIdAtelier());
+            delete.executeUpdate();
+        }
+    }
+    // récup d'un atelier à partir de son id
+    public static Atelier findById(Connection con, int id)
+            throws SQLException {
+
+        try (PreparedStatement select = con.prepareStatement(
+                "SELECT * FROM Atelier WHERE idAtelier = ?")) {
+
+            select.setInt(1, id);
+
+            try (ResultSet rs = select.executeQuery()) {
+                if (rs.next()) {
+                    Atelier atelier = new Atelier(
+                            rs.getString("Nom"),
+                            rs.getString("Adresse"));
+
+                    atelier.setIdAtelier(rs.getInt("idAtelier"));
+                    return atelier;
+                }
+            }
+        }
+
+        return null;
     }
 }

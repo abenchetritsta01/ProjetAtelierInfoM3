@@ -23,6 +23,10 @@ package fr.insa.toto.model;
  * @author Anne-Rose
  */
 import java.util.ArrayList;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 
 
 public class Operateur {
@@ -107,12 +111,15 @@ public class Operateur {
     }
 
     public boolean isOccupe() {
-        return occupe;
+        return etat == EtatOperateur.OCCUPE;
     }
 
-    public void setOccupe(boolean occupe) {
-        this.occupe = occupe;
-    }
+   
+        public void setOccupe(boolean occupe) {
+    this.occupe = occupe;
+    this.etat = occupe ? EtatOperateur.OCCUPE : EtatOperateur.DISPONIBLE;
+}
+    
 
     public EtatOperateur getEtat() {
         return etat;
@@ -128,5 +135,118 @@ public class Operateur {
 
     public void setMachinesCompetentes(ArrayList<Machine> machinesCompetentes) {
         this.machinesCompetentes = machinesCompetentes;
+    }
+    // ajout de l'opérateur
+    public void saveInDB(Connection con) throws SQLException {
+        try (PreparedStatement pst = con.prepareStatement(
+                "INSERT INTO Operateur (Code, Nom, Prenom, Occupe, Etat) "
+                + "VALUES (?, ?, ?, ?, ?)")) {
+
+            pst.setString(1, getCode());
+            pst.setString(2, getNom());
+            pst.setString(3, getPrenom());
+            pst.setBoolean(4, getEtat() == EtatOperateur.OCCUPE);
+            pst.setString(5, getEtat().name());
+            pst.executeUpdate();
+        }
+
+        saveCompetences(con);
+    }
+
+    // maj des compétences
+    private void saveCompetences(Connection con) throws SQLException {
+        try (PreparedStatement pst = con.prepareStatement(
+                "DELETE FROM Operateur_Machine WHERE CodeOperateur = ?")) {
+            pst.setString(1, getCode());
+            pst.executeUpdate();
+        }
+
+        try (PreparedStatement pst = con.prepareStatement(
+                "INSERT INTO Operateur_Machine (CodeOperateur, RefMachine) "
+                + "VALUES (?, ?)")) {
+
+            for (Machine m : getMachinesCompetentes()) {
+                pst.setString(1, getCode());
+                pst.setString(2, m.getRefMachine());
+                pst.executeUpdate();
+            }
+        }
+    }
+
+    // modif de l'opérateur
+    public void updateInDB(Connection con) throws SQLException {
+        try (PreparedStatement pst = con.prepareStatement(
+                "UPDATE Operateur SET Nom = ?, Prenom = ?, Occupe = ?, Etat = ? "
+                + "WHERE Code = ?")) {
+
+            pst.setString(1, getNom());
+            pst.setString(2, getPrenom());
+            pst.setBoolean(3, getEtat() == EtatOperateur.OCCUPE);
+            pst.setString(4, getEtat().name());
+            pst.setString(5, getCode());
+            pst.executeUpdate();
+        }
+
+        saveCompetences(con);
+    }
+
+    // suppr de l'opérateur
+    public void deleteInDB(Connection con) throws SQLException {
+        try (PreparedStatement pst = con.prepareStatement(
+                "DELETE FROM Operateur_Machine WHERE CodeOperateur = ?")) {
+            pst.setString(1, getCode());
+            pst.executeUpdate();
+        }
+
+        try (PreparedStatement pst = con.prepareStatement(
+                "DELETE FROM Operateur WHERE Code = ?")) {
+            pst.setString(1, getCode());
+            pst.executeUpdate();
+        }
+    }
+
+    // récup de l'opérateur et de ses compétences
+    public static Operateur findByRef(Connection con, String code)
+            throws SQLException {
+
+        Operateur o;
+
+        try (PreparedStatement pst = con.prepareStatement(
+                "SELECT * FROM Operateur WHERE Code = ?")) {
+
+            pst.setString(1, code);
+
+            try (ResultSet rs = pst.executeQuery()) {
+                if (!rs.next()) {
+                    return null;
+                }
+
+                String etat = rs.getString("Etat");
+
+                o = new Operateur(
+                        rs.getString("Code"),
+                        rs.getString("Nom"),
+                        rs.getString("Prenom"),
+                        etat != null
+                                ? EtatOperateur.valueOf(etat)
+                                : (rs.getBoolean("Occupe")
+                                        ? EtatOperateur.OCCUPE
+                                        : EtatOperateur.DISPONIBLE));
+            }
+        }
+
+        try (PreparedStatement pst = con.prepareStatement(
+                "SELECT RefMachine FROM Operateur_Machine WHERE CodeOperateur = ?")) {
+            pst.setString(1, code);
+
+            try (ResultSet rs = pst.executeQuery()) {
+                while (rs.next()) {
+                    o.ajouterCompetence(
+                            Machine.findByRef(con, rs.getString("RefMachine")));
+                }
+            }
+        }
+
+        return o;
     }
 }

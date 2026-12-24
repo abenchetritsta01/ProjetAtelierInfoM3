@@ -22,6 +22,10 @@ package fr.insa.toto.model;
  *
  * @author Anne-Rose
  */
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 public class Operation {
 
     private String refOperation;
@@ -102,5 +106,81 @@ public class Operation {
     public void setDureeOpreration(float dureeOpreration) {
         this.dureeOpreration = dureeOpreration;
     }
-}
+    // ajout de l'opération
+    public void saveInDB(Connection con) throws SQLException {
+        try (PreparedStatement pst = con.prepareStatement(
+                "INSERT INTO Operation "
+                + "(RefOperation, dOperation, DureeOperation, RefEquipement, Type) "
+                + "VALUES (?, ?, ?, ?, ?)")) {
+
+            pst.setString(1, getRefOperation());
+            pst.setString(2, getdOperation());
+            pst.setFloat(3, getDureeOperation());
+            pst.setString(4, getRefEquipement());
+            pst.setString(5, getType());
+            pst.executeUpdate();
+        }
+    }
+
+    // modif de l'opération
+    public void updateInDB(Connection con) throws SQLException {
+        try (PreparedStatement pst = con.prepareStatement(
+                "UPDATE Operation SET dOperation = ?, DureeOperation = ?, "
+                + "RefEquipement = ?, Type = ? WHERE RefOperation = ?")) {
+
+            pst.setString(1, getdOperation());
+            pst.setFloat(2, getDureeOperation());
+            pst.setString(3, getRefEquipement());
+            pst.setString(4, getType());
+            pst.setString(5, getRefOperation());
+            pst.executeUpdate();
+        }
+    }
+
+    // suppr de l'opération
+    public void deleteInDB(Connection con) throws SQLException {
+        try (PreparedStatement pst = con.prepareStatement(
+                "DELETE FROM Operation WHERE RefOperation = ?")) {
+            pst.setString(1, getRefOperation());
+            pst.executeUpdate();
+        }
+    }
+
+    // récup de l'opération
+    public static Operation findByRef(Connection con, String ref)
+            throws SQLException {
+
+        try (PreparedStatement pst = con.prepareStatement(
+                "SELECT * FROM Operation WHERE RefOperation = ?")) {
+
+            pst.setString(1, ref);
+
+            try (ResultSet rs = pst.executeQuery()) {
+                if (rs.next()) {
+
+                    String refEq = rs.getString("RefEquipement");
+                    Equipement eq = null;
+
+                    // récup de la machine ou du poste associé
+                    if (refEq != null) {
+                        eq = Machine.findByRef(con, refEq);
+
+                        if (eq == null) {
+                            eq = Poste.findByRef(con, refEq);
+                        }
+                    }
+
+                    return new Operation(
+                            rs.getString("RefOperation"),
+                            rs.getString("dOperation"),
+                            rs.getString("Type"),
+                            eq,
+                            rs.getFloat("DureeOperation"));
+                }
+            }
+        }
+
+        return null;
+    }
+    }
 
