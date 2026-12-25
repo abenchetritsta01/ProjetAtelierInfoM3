@@ -184,6 +184,13 @@ public class Atelier {
                         + " l'utilise avec le type « " + op.getType() + " ».");
             }
         }
+        if (!memeRef(m.getType(), type)) {
+            for (Poste poste : postes) {
+                if (poste.getListeMachines().contains(m)) {
+                    verifierRemplacementMachine(poste, m);
+                }
+            }
+        }
         m.setdMachine(designation.trim());
         m.setType(type.trim());
         m.setCout(coutHoraire);
@@ -354,7 +361,27 @@ public class Atelier {
             throw new IllegalArgumentException("Un poste doit garder au moins une machine : "
                     + "supprime plutôt le poste " + p.getRefPoste() + ".");
         }
+        verifierRemplacementMachine(p, m);
         p.retirerMachine(m);
+    }
+
+    // Avant un retrait ou un changement de type, vérifier que les opérations
+    // du poste qui dépendent de l'ancien type restent réalisables.
+    private void verifierRemplacementMachine(Poste poste, Machine machine) {
+        for (Machine autre : poste.getListeMachines()) {
+            if (autre != machine && memeRef(autre.getType(), machine.getType())) {
+                return;
+            }
+        }
+        for (Operation op : operations) {
+            if (memeRef(op.getRefEquipement(), poste.getRefPoste())
+                    && memeRef(op.getType(), machine.getType())) {
+                throw new IllegalArgumentException("La machine " + machine.getRefMachine()
+                        + " est la seule du poste " + poste.getRefPoste()
+                        + " capable de réaliser l'opération " + op.getRefOperation()
+                        + " (type « " + op.getType() + " »).");
+            }
+        }
     }
 
     public void supprimerPoste(String ref) {
