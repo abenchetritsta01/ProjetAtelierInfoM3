@@ -123,7 +123,7 @@ public class TestCOBDD {
                 op1.saveInDB(con);
                 op2.saveInDB(con);
 
-                op1.setDureeOpreration(3);
+                op1.setDureeOperation(3);
                 op1.updateInDB(con);
 
                 verifier(Operation.findByRef(con, op1.getRefOperation())
