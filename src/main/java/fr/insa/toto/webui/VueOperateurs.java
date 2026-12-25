@@ -27,12 +27,18 @@ import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.textfield.TextField;
 import fr.insa.beuvron.utils.database.ConnectionPool;
-import fr.insa.toto.model.*;
+import fr.insa.toto.model.Atelier;
+import fr.insa.toto.model.EtatMachine;
+import fr.insa.toto.model.EtatOperateur;
+import fr.insa.toto.model.Machine;
+import fr.insa.toto.model.Operateur;
 import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 public class VueOperateurs extends VerticalLayout {
@@ -111,8 +117,6 @@ public class VueOperateurs extends VerticalLayout {
             for (Machine m : mscCompetences.getValue()) {
                 o.ajouterCompetence(m);
             }
-            atelier.ajouterOperateur(o);
-
             try (Connection con = ConnectionPool.getConnection()) {
                 o.saveInDB(con);
             }
@@ -127,30 +131,19 @@ public class VueOperateurs extends VerticalLayout {
 
     private void modifierOperateur() {
         try {
-            String code = tfCode.getValue();
-            atelier.modifierOperateur(code, tfNom.getValue(), tfPrenom.getValue());
-            atelier.changerEtatOperateur(code, cbEtat.getValue());
-
-            Operateur o = atelier.trouverOperateur(code);
-            if (o != null) {
-                Set<Machine> selection = mscCompetences.getValue();
-                List<String> aRetirer = o.getMachinesCompetentes().stream()
-                        .filter(m -> !selection.contains(m))
-                        .map(Machine::getRefMachine)
-                        .collect(Collectors.toList());
-                for (String refM : aRetirer) {
-                    atelier.retirerCompetence(code, refM);
-                }
-                for (Machine m : selection) {
-                    if (!o.estCompetentSur(m)) {
-                        atelier.ajouterCompetence(code, m.getRefMachine());
-                    }
-                }
-
-                try (Connection con = ConnectionPool.getConnection()) {
-                    o.updateInDB(con);
-                }
+            Operateur o = new Operateur(
+                    tfCode.getValue(),
+                    tfNom.getValue(),
+                    tfPrenom.getValue(),
+                    cbEtat.getValue()
+            );
+            for (Machine m : mscCompetences.getValue()) {
+                o.ajouterCompetence(m);
             }
+            try (Connection con = ConnectionPool.getConnection()) {
+                o.updateInDB(con);
+            }
+
             rafraichir();
             Notification.show("Opérateur modifié en BDD !");
         } catch (IllegalArgumentException | SQLException ex) {
@@ -160,15 +153,13 @@ public class VueOperateurs extends VerticalLayout {
 
     private void supprimerOperateur() {
         try {
-            String code = tfCode.getValue();
-            Operateur o = atelier.trouverOperateur(code);
-
-            atelier.supprimerOperateur(code);
-
-            if (o != null) {
-                try (Connection con = ConnectionPool.getConnection()) {
-                    o.deleteInDB(con);
-                }
+            Operateur o = grid.asSingleSelect().getValue();
+            if (o == null) {
+                Notification.show("Sélectionnez un opérateur à supprimer.");
+                return;
+            }
+            try (Connection con = ConnectionPool.getConnection()) {
+                o.deleteInDB(con);
             }
 
             rafraichir();
@@ -189,15 +180,56 @@ public class VueOperateurs extends VerticalLayout {
     }
 
     public void rafraichir() {
-        List<Machine> machines = atelier.getMachines();
+        List<Machine> machines = new ArrayList<>();
+        List<Operateur> liste = new ArrayList<>();
+
+        try (Connection con = ConnectionPool.getConnection()) {
+            // 1. Chargement des machines depuis la BDD
+            String sqlMachines = "SELECT e.RefEquipement, e.dEquipement, m.Type, m.Cout, m.X, m.Y, m.Etat "
+                    + "FROM Machine m "
+                    + "JOIN Equipement e ON m.RefEquipement = e.RefEquipement "
+                    + "ORDER BY e.RefEquipement";
+            try (PreparedStatement pst = con.prepareStatement(sqlMachines);
+                 ResultSet rs = pst.executeQuery()) {
+                while (rs.next()) {
+                    String etatStr = rs.getString("Etat");
+                    EtatMachine etat = etatStr != null ? EtatMachine.valueOf(etatStr) : EtatMachine.DISPONIBLE;
+                    machines.add(new Machine(
+                            rs.getString("RefEquipement"),
+                            rs.getString("dEquipement"),
+                            rs.getString("Type"),
+                            rs.getFloat("Cout"),
+                            rs.getFloat("X"),
+                            rs.getFloat("Y"),
+                            etat
+                    ));
+                }
+            }
+
+            // 2. Chargement des opérateurs avec leurs compétences via findByRef
+            try (PreparedStatement pst = con.prepareStatement("SELECT Code FROM Operateur ORDER BY Code");
+                 ResultSet rs = pst.executeQuery()) {
+                while (rs.next()) {
+                    Operateur o = Operateur.findByRef(con, rs.getString("Code"));
+                    if (o != null) {
+                        liste.add(o);
+                    }
+                }
+            }
+        } catch (SQLException ex) {
+            Notification.show("Erreur BDD : " + ex.getMessage());
+        }
+
         Machine filtreActuel = filtreMachine.getValue();
         filtreMachine.setItems(machines);
-        if (filtreActuel != null && machines.contains(filtreActuel)) {
-            filtreMachine.setValue(filtreActuel);
+        if (filtreActuel != null) {
+            machines.stream()
+                    .filter(m -> m.getRefMachine().equals(filtreActuel.getRefMachine()))
+                    .findFirst()
+                    .ifPresent(filtreMachine::setValue);
         }
         mscCompetences.setItems(machines);
 
-        List<Operateur> liste = atelier.getOperateurs();
         if (filtreMachine.getValue() != null) {
             Machine mFiltre = filtreMachine.getValue();
             liste = liste.stream()

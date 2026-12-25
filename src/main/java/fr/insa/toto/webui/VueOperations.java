@@ -37,8 +37,12 @@ import com.vaadin.flow.data.value.ValueChangeMode;
 import fr.insa.beuvron.utils.database.ConnectionPool;
 import fr.insa.toto.model.Atelier;
 import fr.insa.toto.model.Equipement;
+import fr.insa.toto.model.Machine;
 import fr.insa.toto.model.Operation;
+import fr.insa.toto.model.Poste;
 import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
@@ -65,7 +69,6 @@ public class VueOperations extends VerticalLayout {
         setSpacing(true);
 
         H2 titre = new H2("Opérations");
-        titre.getStyle().set("color", "#4A4E69").set("margin", "0");
 
         // Filtre
         filtre.setPlaceholder("Rechercher une opération...");
@@ -110,7 +113,6 @@ public class VueOperations extends VerticalLayout {
         // Formulaire CRUD
         Button btnAjouter = new Button("Ajouter", e -> ajouterOperation());
         btnAjouter.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
-        btnAjouter.getStyle().set("background-color", "#A8DADC").set("color", "#1D3557");
 
         Button btnModifier = new Button("Modifier", e -> modifierOperation());
         Button btnSupprimer = new Button("Supprimer", e -> confirmerSuppression());
@@ -128,34 +130,56 @@ public class VueOperations extends VerticalLayout {
         VerticalLayout form = new VerticalLayout(ligneChamps, ligneBoutons);
         form.setWidthFull();
         form.setSpacing(true);
-        form.getStyle()
-                .set("background-color", "#FFF1F2")
-                .set("padding", "16px")
-                .set("border-radius", "12px");
+        form.setPadding(true);
 
         add(titre, filtre, grid, form);
         rafraichir();
     }
 
     public void rafraichir() {
-        // Récupère les machines + postes comme équipements disponibles
         List<Equipement> equipements = new ArrayList<>();
-        if (atelier.getMachines() != null) {
-            equipements.addAll(atelier.getMachines());
+        List<Operation> operations = new ArrayList<>();
+
+        try (Connection con = ConnectionPool.getConnection()) {
+            // 1. Chargement des machines et postes depuis la BDD pour le ComboBox Équipement
+            try (PreparedStatement pst = con.prepareStatement("SELECT RefEquipement FROM Equipement ORDER BY RefEquipement");
+                 ResultSet rs = pst.executeQuery()) {
+                while (rs.next()) {
+                    String refEq = rs.getString("RefEquipement");
+                    Equipement eq = Machine.findByRef(con, refEq);
+                    if (eq == null) {
+                        eq = Poste.findByRef(con, refEq);
+                    }
+                    if (eq != null) {
+                        equipements.add(eq);
+                    }
+                }
+            }
+
+            // 2. Chargement des opérations depuis la BDD via Operation.findByRef
+            try (PreparedStatement pst = con.prepareStatement("SELECT RefOperation FROM Operation ORDER BY RefOperation");
+                 ResultSet rs = pst.executeQuery()) {
+                while (rs.next()) {
+                    Operation op = Operation.findByRef(con, rs.getString("RefOperation"));
+                    if (op != null) {
+                        operations.add(op);
+                    }
+                }
+            }
+        } catch (SQLException ex) {
+            Notification.show("Erreur BDD : " + ex.getMessage(), 5000, Notification.Position.MIDDLE);
         }
-        if (atelier.getPostes() != null) {
-            equipements.addAll(atelier.getPostes());
-        }
+
         champEquipement.setItems(equipements);
 
         String texte = filtre.getValue() != null ? filtre.getValue().trim().toLowerCase() : "";
-        List<Operation> liste = atelier.getOperations().stream()
+        List<Operation> filtres = operations.stream()
                 .filter(op -> texte.isEmpty()
                         || (op.getRefOperation() != null && op.getRefOperation().toLowerCase().contains(texte))
                         || (op.getdOperation() != null && op.getdOperation().toLowerCase().contains(texte))
                         || (op.getType() != null && op.getType().toLowerCase().contains(texte)))
                 .collect(Collectors.toList());
-        grid.setItems(liste);
+        grid.setItems(filtres);
     }
 
     private void viderFormulaire() {
@@ -182,7 +206,6 @@ public class VueOperations extends VerticalLayout {
         try (Connection con = ConnectionPool.getConnection()) {
             Operation op = new Operation(ref, des, type, eq, dureeVal.floatValue());
             op.saveInDB(con);
-            atelier.getOperations().add(op);
             rafraichir();
             viderFormulaire();
             Notification.show("Opération ajoutée.");
@@ -228,7 +251,6 @@ public class VueOperations extends VerticalLayout {
         Button confirmer = new Button("Oui, supprimer", e -> {
             try (Connection con = ConnectionPool.getConnection()) {
                 operationSelectionnee.deleteInDB(con);
-                atelier.getOperations().remove(operationSelectionnee);
                 rafraichir();
                 viderFormulaire();
                 Notification.show("Opération supprimée.");

@@ -61,7 +61,7 @@ public class VuePrincipale extends AppLayout {
         setContent(vueAccueil);
     }
 
-   private Atelier chargerAtelier() {
+    private Atelier chargerAtelier() {
         try (Connection con = ConnectionPool.getConnection()) {
             Atelier a = Atelier.findById(con, 1);
             if (a != null) {
@@ -75,41 +75,29 @@ public class VuePrincipale extends AppLayout {
 
     private void construireNavbar() {
         DrawerToggle toggle = new DrawerToggle();
-        toggle.getStyle().set("color", "#4A4E69");
 
         H1 titre = new H1("Gestion d'Atelier");
         titre.getStyle()
                 .set("font-size", "1.2rem")
                 .set("margin", "0")
-                .set("color", "#4A4E69")
                 .set("font-weight", "700");
 
         Span badgeBdd = new Span();
         try (Connection con = ConnectionPool.getConnection()) {
             badgeBdd.setText("● MySQL connecté");
-            badgeBdd.getStyle()
-                    .set("background-color", "#D8F3DC")
-                    .set("color", "#2D6A4F");
+            badgeBdd.getElement().getThemeList().add("badge success");
         } catch (SQLException ex) {
             badgeBdd.setText("● BDD hors ligne");
-            badgeBdd.getStyle()
-                    .set("background-color", "#FAD2E1")
-                    .set("color", "#9D174D");
+            badgeBdd.getElement().getThemeList().add("badge error");
         }
-        badgeBdd.getStyle()
-                .set("padding", "4px 12px")
-                .set("border-radius", "16px")
-                .set("font-size", "0.85rem")
-                .set("font-weight", "600")
-                .set("margin-left", "auto");
+        badgeBdd.getStyle().set("margin-left", "auto");
 
         HorizontalLayout header = new HorizontalLayout(toggle, titre, badgeBdd);
         header.setDefaultVerticalComponentAlignment(Alignment.CENTER);
         header.setWidthFull();
         header.getStyle()
                 .set("padding", "0 16px")
-                .set("background-color", "#FFFFFF")
-                .set("border-bottom", "1px solid #EAE4E9");
+                .set("border-bottom", "1px solid var(--lumo-contrast-10pct)");
 
         addToNavbar(header);
     }
@@ -119,9 +107,7 @@ public class VuePrincipale extends AppLayout {
         menu.setPadding(true);
         menu.setSpacing(false);
         menu.setSizeFull();
-        menu.getStyle()
-                .set("background-color", "#FFF1F2")
-                .set("gap", "6px");
+        menu.getStyle().set("gap", "4px");
 
         Button btnAccueil = creerBoutonMenu("Accueil", VaadinIcon.HOME, () -> {
             vueAccueil.rafraichir();
@@ -182,8 +168,6 @@ public class VuePrincipale extends AppLayout {
         btn.setWidthFull();
         btn.getStyle()
                 .set("justify-content", "flex-start")
-                .set("border-radius", "10px")
-                .set("color", "#4A4E69")
                 .set("font-weight", "500")
                 .set("padding", "10px 14px");
 
@@ -198,13 +182,11 @@ public class VuePrincipale extends AppLayout {
         if (boutonActif != null) {
             boutonActif.getStyle()
                     .set("background-color", "transparent")
-                    .set("color", "#4A4E69")
                     .set("font-weight", "500");
         }
         boutonActif = btn;
         boutonActif.getStyle()
-                .set("background-color", "#A8DADC")
-                .set("color", "#1D3557")
+                .set("background-color", "var(--lumo-contrast-10pct)")
                 .set("font-weight", "700");
     }
 

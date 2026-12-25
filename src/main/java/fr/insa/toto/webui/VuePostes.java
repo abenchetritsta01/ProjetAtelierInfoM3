@@ -27,13 +27,16 @@ import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.textfield.TextField;
 import fr.insa.beuvron.utils.database.ConnectionPool;
 import fr.insa.toto.model.Atelier;
+import fr.insa.toto.model.EtatMachine;
 import fr.insa.toto.model.Machine;
 import fr.insa.toto.model.Poste;
 import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 public class VuePostes extends VerticalLayout {
@@ -95,15 +98,17 @@ public class VuePostes extends VerticalLayout {
     }
 
     private void ajouterPoste() {
+        String ref = tfRef.getValue().trim();
+        String des = tfDesignation.getValue().trim();
+        if (ref.isEmpty() || des.isEmpty()) {
+            Notification.show("Veuillez renseigner la référence et la désignation.");
+            return;
+        }
         try {
-            String ref = tfRef.getValue().trim();
-            String des = tfDesignation.getValue().trim();
-            List<String> refsMachines = mscMachines.getValue().stream()
-                    .map(Machine::getRefMachine)
-                    .collect(Collectors.toList());
-
-            Poste p = atelier.creerPoste(ref, des, refsMachines);
-
+            Poste p = new Poste(ref, des);
+            for (Machine m : mscMachines.getValue()) {
+                p.ajouterMachine(m);
+            }
             try (Connection con = ConnectionPool.getConnection()) {
                 p.saveInDB(con);
             }
@@ -117,29 +122,19 @@ public class VuePostes extends VerticalLayout {
     }
 
     private void modifierPoste() {
+        String ref = tfRef.getValue().trim();
+        String des = tfDesignation.getValue().trim();
+        if (ref.isEmpty() || des.isEmpty()) {
+            Notification.show("Sélectionnez un poste et renseignez la désignation.");
+            return;
+        }
         try {
-            String ref = tfRef.getValue().trim();
-            atelier.modifierPoste(ref, tfDesignation.getValue().trim());
-
-            Poste p = atelier.trouverPoste(ref);
-            if (p != null) {
-                Set<Machine> selection = mscMachines.getValue();
-                List<String> aRetirer = p.getListeMachines().stream()
-                        .filter(m -> !selection.contains(m))
-                        .map(Machine::getRefMachine)
-                        .collect(Collectors.toList());
-                for (String refM : aRetirer) {
-                    atelier.retirerMachineDuPoste(ref, refM);
-                }
-                for (Machine m : selection) {
-                    if (!p.getListeMachines().contains(m)) {
-                        atelier.ajouterMachineAuPoste(ref, m.getRefMachine());
-                    }
-                }
-
-                try (Connection con = ConnectionPool.getConnection()) {
-                    p.updateInDB(con);
-                }
+            Poste p = new Poste(ref, des);
+            for (Machine m : mscMachines.getValue()) {
+                p.ajouterMachine(m);
+            }
+            try (Connection con = ConnectionPool.getConnection()) {
+                p.updateInDB(con);
             }
 
             rafraichir();
@@ -151,15 +146,13 @@ public class VuePostes extends VerticalLayout {
 
     private void supprimerPoste() {
         try {
-            String ref = tfRef.getValue().trim();
-            Poste p = atelier.trouverPoste(ref);
-
-            atelier.supprimerPoste(ref);
-
-            if (p != null) {
-                try (Connection con = ConnectionPool.getConnection()) {
-                    p.deleteInDB(con);
-                }
+            Poste p = grid.asSingleSelect().getValue();
+            if (p == null) {
+                Notification.show("Sélectionnez un poste à supprimer.");
+                return;
+            }
+            try (Connection con = ConnectionPool.getConnection()) {
+                p.deleteInDB(con);
             }
 
             rafraichir();
@@ -178,9 +171,48 @@ public class VuePostes extends VerticalLayout {
     }
 
     public void rafraichir() {
-        mscMachines.setItems(atelier.getMachines());
+        List<Machine> machines = new ArrayList<>();
+        List<Poste> liste = new ArrayList<>();
 
-        List<Poste> liste = atelier.getPostes();
+        try (Connection con = ConnectionPool.getConnection()) {
+            // 1. Chargement des machines depuis la BDD pour le menu déroulant
+            String sqlMachines = "SELECT e.RefEquipement, e.dEquipement, m.Type, m.Cout, m.X, m.Y, m.Etat "
+                    + "FROM Machine m "
+                    + "JOIN Equipement e ON m.RefEquipement = e.RefEquipement "
+                    + "ORDER BY e.RefEquipement";
+            try (PreparedStatement pst = con.prepareStatement(sqlMachines);
+                 ResultSet rs = pst.executeQuery()) {
+                while (rs.next()) {
+                    String etatStr = rs.getString("Etat");
+                    EtatMachine etat = etatStr != null ? EtatMachine.valueOf(etatStr) : EtatMachine.DISPONIBLE;
+                    machines.add(new Machine(
+                            rs.getString("RefEquipement"),
+                            rs.getString("dEquipement"),
+                            rs.getString("Type"),
+                            rs.getFloat("Cout"),
+                            rs.getFloat("X"),
+                            rs.getFloat("Y"),
+                            etat
+                    ));
+                }
+            }
+
+            // 2. Chargement des postes avec leurs machines via Poste.findByRef
+            try (PreparedStatement pst = con.prepareStatement("SELECT RefEquipement FROM Poste ORDER BY RefEquipement");
+                 ResultSet rs = pst.executeQuery()) {
+                while (rs.next()) {
+                    Poste p = Poste.findByRef(con, rs.getString("RefEquipement"));
+                    if (p != null) {
+                        liste.add(p);
+                    }
+                }
+            }
+        } catch (SQLException ex) {
+            Notification.show("Erreur BDD : " + ex.getMessage());
+        }
+
+        mscMachines.setItems(machines);
+
         String filtre = tfFiltre.getValue() != null ? tfFiltre.getValue().trim().toLowerCase() : "";
         if (!filtre.isEmpty()) {
             liste = liste.stream()
