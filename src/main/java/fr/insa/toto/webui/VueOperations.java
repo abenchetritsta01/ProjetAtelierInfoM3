@@ -208,7 +208,7 @@ public class VueOperations extends VerticalLayout {
         try (Connection con = ConnectionPool.getConnection()) {
             operationSelectionnee.setdOperation(des);
             operationSelectionnee.setType(type);
-            operationSelectionnee.setDureeOpreration(dureeVal.floatValue());
+            operationSelectionnee.setDureeOperation(dureeVal.floatValue());
             operationSelectionnee.setEquipement(eq);
             operationSelectionnee.updateInDB(con);
             rafraichir();

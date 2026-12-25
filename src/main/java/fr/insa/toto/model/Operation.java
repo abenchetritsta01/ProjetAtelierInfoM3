@@ -103,7 +103,7 @@ public class Operation {
         return dureeOpreration;
     }
 
-    public void setDureeOpreration(float dureeOpreration) {
+    public void setDureeOperation(float dureeOpreration) {
         this.dureeOpreration = dureeOpreration;
     }
     // ajout de l'opération
