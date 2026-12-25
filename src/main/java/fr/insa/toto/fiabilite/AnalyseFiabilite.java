@@ -41,6 +41,7 @@ public class AnalyseFiabilite {
     /**
      * Calcule la fiabilité de chaque machine sur la période [debut ; fin] (jours inclus).
      * fiabilité = 1 - (minutes d'arrêt / minutes d'observation), en ne comptant que les heures d'ouverture.
+     * Un arrêt qui commence avant la période ou finit après est compté pour sa part qui tombe dans la période.
      * Le résultat est classé par fiabilité décroissante.
      */
     public static List<ResultatFiabilite> calculer(List<String> refsMachines,
@@ -50,23 +51,23 @@ public class AnalyseFiabilite {
             throw new IllegalArgumentException("La date de fin est avant la date de début.");
         }
         long minutesObservation = (ChronoUnit.DAYS.between(debut, fin) + 1) * MINUTES_PAR_JOUR;
+        LocalDateTime debutPeriode = debut.atTime(OUVERTURE);
         LocalDateTime finPeriode = fin.atTime(FERMETURE);
         List<ResultatFiabilite> resultats = new ArrayList<>();
 
         for (String ref : refsMachines) {
 
-            // 1) Les événements de cette machine, dans la période
+            // 1) TOUS les événements de cette machine (même hors période : un arrêt peut être à cheval)
             List<EvenementMachine> evts = new ArrayList<>();
             for (EvenementMachine e : evenements) {
-                LocalDate jour = e.getDateHeure().toLocalDate();
-                if (e.getRefMachine().equals(ref) && !jour.isBefore(debut) && !jour.isAfter(fin)) {
+                if (e.getRefMachine().equals(ref)) {
                     evts.add(e);
                 }
             }
             // 2) Dans l'ordre chronologique
             Collections.sort(evts);
 
-            // 3) On additionne la durée de chaque arrêt (d'un ARRET jusqu'au DEMARRAGE suivant)
+            // 3) On additionne la part de chaque arrêt (d'un ARRET jusqu'au DEMARRAGE suivant) qui tombe dans la période
             long minutesArret = 0;
             LocalDateTime debutArret = null;     // null = la machine tourne
 
@@ -74,13 +75,13 @@ public class AnalyseFiabilite {
                 if (e.getType() == TypeEvenement.ARRET && debutArret == null) {
                     debutArret = e.getDateHeure();                                   // début d'un arrêt
                 } else if (e.getType() == TypeEvenement.DEMARRAGE && debutArret != null) {
-                    minutesArret += minutesOuvertes(debutArret, e.getDateHeure());   // fin d'un arrêt
-                    debutArret = null;
+                    minutesArret += minutesDansPeriode(debutArret, e.getDateHeure(), debutPeriode, finPeriode);
+                    debutArret = null;                                               // fin d'un arrêt
                 }
             }
             if (debutArret != null) {
                 // Arrêt jamais terminé : on le compte jusqu'à la fin de la période
-                minutesArret += minutesOuvertes(debutArret, finPeriode);
+                minutesArret += minutesDansPeriode(debutArret, finPeriode, debutPeriode, finPeriode);
             }
 
             // 4) La fiabilité : part du temps pendant laquelle la machine a tourné
@@ -93,6 +94,34 @@ public class AnalyseFiabilite {
 
         trierParFiabiliteDecroissante(resultats);
         return resultats;
+    }
+
+    // La fiabilité sur un mois entier (mois de 1 à 12)
+    public static List<ResultatFiabilite> calculerMois(List<String> refsMachines,
+            List<EvenementMachine> evenements, int annee, int mois) {
+        if (mois < 1 || mois > 12) {
+            throw new IllegalArgumentException("Le mois doit être compris entre 1 et 12.");
+        }
+        LocalDate debut = LocalDate.of(annee, mois, 1);
+        LocalDate fin = debut.withDayOfMonth(debut.lengthOfMonth());
+        return calculer(refsMachines, evenements, debut, fin);
+    }
+
+    // La fiabilité sur une année entière
+    public static List<ResultatFiabilite> calculerAnnee(List<String> refsMachines,
+            List<EvenementMachine> evenements, int annee) {
+        return calculer(refsMachines, evenements, LocalDate.of(annee, 1, 1), LocalDate.of(annee, 12, 31));
+    }
+
+    // Minutes d'ouverture de l'arrêt [a ; b] qui tombent dans la période [debutP ; finP]
+    private static long minutesDansPeriode(LocalDateTime a, LocalDateTime b,
+                                           LocalDateTime debutP, LocalDateTime finP) {
+        LocalDateTime de = a.isAfter(debutP) ? a : debutP;
+        LocalDateTime jusqua = b.isBefore(finP) ? b : finP;
+        if (!jusqua.isAfter(de)) {
+            return 0;
+        }
+        return minutesOuvertes(de, jusqua);
     }
 
     // Tri à bulles : on échange deux voisins tant que le premier est moins fiable que le second

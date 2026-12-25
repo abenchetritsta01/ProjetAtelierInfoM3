@@ -23,6 +23,8 @@ package fr.insa.toto.demo;
  * @author Anne-Rose
  */
 import fr.insa.beuvron.utils.ConsoleFdB;
+import fr.insa.toto.fiabilite.EvenementMachine;
+import fr.insa.toto.fiabilite.ResultatFiabilite;
 import fr.insa.toto.model.Atelier;
 import fr.insa.toto.model.EtatMachine;
 import fr.insa.toto.model.EtatOperateur;
@@ -33,6 +35,10 @@ import fr.insa.toto.model.Operation;
 import fr.insa.toto.model.Poste;
 import fr.insa.toto.model.Produit;
 import fr.insa.toto.recherches.Recherches;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -67,6 +73,7 @@ public class MenuConsole {
             ConsoleFdB.println("6) Gammes");
             ConsoleFdB.println("7) Recherches");
             ConsoleFdB.println("8) Charger l'atelier de démonstration (remplace le contenu actuel)");
+            ConsoleFdB.println("9) Fiabilité et pannes");
             ConsoleFdB.println("0) Quitter");
             int choix = ConsoleFdB.entreeEntier("Votre choix :");
             switch (choix) {
@@ -81,6 +88,7 @@ public class MenuConsole {
                     atelier = AtelierDemo.creer();
                     ConsoleFdB.println("Atelier de démonstration chargé.");
                     break;
+                case 9: menuFiabilite(); break;
                 case 0: continuer = false; break;
                 default: ConsoleFdB.println("Choix inconnu.");
             }
@@ -133,8 +141,13 @@ public class MenuConsole {
                     case 4:
                         String refE = ConsoleFdB.entreeString("Référence de la machine :");
                         EtatMachine etat = lireChoix("Nouvel état :", EtatMachine.values());
+                        int avant = atelier.getEvenements().size();
                         atelier.changerEtatMachine(refE, etat);
                         ConsoleFdB.println("État modifié.");
+                        if (atelier.getEvenements().size() > avant) {
+                            ConsoleFdB.println("Événement enregistré dans le journal des pannes : "
+                                    + decrire(atelier.getEvenements().get(avant)));
+                        }
                         break;
                     case 5:
                         atelier.supprimerMachine(ConsoleFdB.entreeString("Référence de la machine à supprimer :"));
@@ -488,6 +501,64 @@ public class MenuConsole {
         }
     }
 
+    // ============================== FIABILITÉ ET PANNES ==============================
+
+    private void menuFiabilite() {
+        while (true) {
+            ConsoleFdB.println("");
+            ConsoleFdB.println("--- FIABILITÉ ET PANNES ---");
+            ConsoleFdB.println("1) Voir le journal des pannes  2) Changer l'état d'une machine à une date donnée");
+            ConsoleFdB.println("3) Fiabilité d'un mois  4) Fiabilité d'une année  5) Fiabilité entre deux dates  0) Retour");
+            int choix = ConsoleFdB.entreeEntier("Votre choix :");
+            if (choix == 0) {
+                return;
+            }
+            try {
+                switch (choix) {
+                    case 1:
+                        for (EvenementMachine e : atelier.getEvenements()) {
+                            ConsoleFdB.println("  " + decrire(e));
+                        }
+                        if (atelier.getEvenements().isEmpty()) {
+                            ConsoleFdB.println("  (journal vide)");
+                        }
+                        break;
+                    case 2:
+                        String ref = ConsoleFdB.entreeString("Référence de la machine :");
+                        EtatMachine etat = lireChoix("Nouvel état :", EtatMachine.values());
+                        LocalDateTime quand = lireDateHeure("Date et heure");
+                        String operateur = ConsoleFdB.entreeString("Code de l'opérateur (facultatif, Entrée pour passer) :");
+                        String cause = ConsoleFdB.entreeString("Cause (facultatif, Entrée pour passer) :");
+                        int avant = atelier.getEvenements().size();
+                        atelier.changerEtatMachine(ref, etat, operateur, cause, quand);
+                        if (atelier.getEvenements().size() > avant) {
+                            ConsoleFdB.println("Événement enregistré : " + decrire(atelier.getEvenements().get(avant)));
+                        } else {
+                            ConsoleFdB.println("État modifié (pas d'arrêt ni de redémarrage : aucun événement).");
+                        }
+                        break;
+                    case 3:
+                        int anneeM = ConsoleFdB.entreeEntier("Année :");
+                        int mois = ConsoleFdB.entreeEntier("Mois (1 à 12) :");
+                        afficherFiabilite(atelier.calculerFiabiliteMois(anneeM, mois));
+                        break;
+                    case 4:
+                        afficherFiabilite(atelier.calculerFiabiliteAnnee(ConsoleFdB.entreeEntier("Année :")));
+                        break;
+                    case 5:
+                        LocalDate debut = lireDate("Date de début");
+                        LocalDate fin = lireDate("Date de fin");
+                        afficherFiabilite(atelier.calculerFiabilite(debut, fin));
+                        break;
+                    default:
+                        ConsoleFdB.println("Choix inconnu.");
+                }
+            } catch (IllegalArgumentException e) {
+                ConsoleFdB.println("Erreur : " + e.getMessage());
+            }
+        }
+    }
+
     // ============================== OUTILS DE SAISIE ==============================
 
     // Affiche les valeurs possibles numérotées (1, 2, 3...) et renvoie celle que choisit l'utilisateur
@@ -501,6 +572,26 @@ public class MenuConsole {
             throw new IllegalArgumentException("Choix invalide : " + numero);
         }
         return valeurs[numero - 1];
+    }
+
+    // Lit une date et une heure écrites jj/mm/aaaa hh:mm
+    private LocalDateTime lireDateHeure(String message) {
+        String texte = ConsoleFdB.entreeString(message + " (jj/mm/aaaa hh:mm) :");
+        try {
+            return LocalDateTime.parse(texte.trim(), DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"));
+        } catch (DateTimeParseException | NullPointerException e) {
+            throw new IllegalArgumentException("Date invalide : écris-la sous la forme 20/01/2020 06:42.");
+        }
+    }
+
+    // Lit une date écrite jj/mm/aaaa
+    private LocalDate lireDate(String message) {
+        String texte = ConsoleFdB.entreeString(message + " (jj/mm/aaaa) :");
+        try {
+            return LocalDate.parse(texte.trim(), DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+        } catch (DateTimeParseException | NullPointerException e) {
+            throw new IllegalArgumentException("Date invalide : écris-la sous la forme 20/01/2020.");
+        }
     }
 
     // Lit une ligne contenant plusieurs références séparées par des espaces
@@ -518,6 +609,25 @@ public class MenuConsole {
     }
 
     // ============================== OUTILS D'AFFICHAGE ==============================
+
+    private void afficherFiabilite(List<ResultatFiabilite> resultats) {
+        int rang = 1;
+        for (ResultatFiabilite r : resultats) {
+            ConsoleFdB.println(String.format(Locale.FRANCE, "  %d. %s : arrêt %d min, fiabilité %.2f %%",
+                    rang, r.getRefMachine(), r.getMinutesArret(), r.getFiabilite() * 100));
+            rang++;
+        }
+        if (resultats.isEmpty()) {
+            ConsoleFdB.println("  (aucune machine)");
+        }
+    }
+
+    private String decrire(EvenementMachine e) {
+        String type = (e.getType() == fr.insa.toto.fiabilite.TypeEvenement.ARRET) ? "ARRET     " : "DEMARRAGE ";
+        return e.getDateHeure().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")) + "  " + e.getRefMachine()
+                + "  " + type + " opérateur " + (e.getRefOperateur() == null ? "-" : e.getRefOperateur())
+                + ", cause : " + e.getCause();
+    }
 
     private void afficherProduits(List<Produit> produits) {
         if (produits.isEmpty()) {

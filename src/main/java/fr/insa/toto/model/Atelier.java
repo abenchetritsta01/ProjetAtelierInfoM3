@@ -22,13 +22,21 @@ package fr.insa.toto.model;
  *
  * @author Anne-Rose
  */
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
+import fr.insa.toto.fiabilite.AnalyseFiabilite;
+import fr.insa.toto.fiabilite.EvenementMachine;
+import fr.insa.toto.fiabilite.ResultatFiabilite;
+import fr.insa.toto.fiabilite.TypeEvenement;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
 /**
  * L'atelier : ses paramètres généraux (nom, adresse) et tout ce qu'il contient.
  * C'est dans cette classe que se font les ajouts, modifications et suppressions,
@@ -39,16 +47,9 @@ public class Atelier {
     // Paramètres généraux
     private String nom;
     private String adresse;
-    // identifiant de l'atelier dans la bdd
+
+    // Identifiant de l'atelier dans la bdd
     private int idAtelier = 1;
-
-    public int getIdAtelier() {
-        return idAtelier;
-    }
-
-    public void setIdAtelier(int idAtelier) {
-        this.idAtelier = idAtelier;
-    }
 
     // Le contenu de l'atelier. Le nombre de machines (ou d'opérateurs) n'est écrit nulle part :
     // c'est simplement la taille de la liste, donc il évolue quand on ajoute ou supprime.
@@ -59,6 +60,9 @@ public class Atelier {
     private final ArrayList<Gamme> gammes = new ArrayList<>();
     private final ArrayList<Operateur> operateurs = new ArrayList<>();
 
+    // Le journal des pannes : un événement à chaque arrêt ou redémarrage d'une machine
+    private final ArrayList<EvenementMachine> evenements = new ArrayList<>();
+
     public Atelier(String nom, String adresse) {
         exigerTexte(nom, "Le nom de l'atelier");
         exigerTexte(adresse, "L'adresse de l'atelier");
@@ -67,6 +71,14 @@ public class Atelier {
     }
 
     // ===================== Paramètres généraux =====================
+
+    public int getIdAtelier() {
+        return idAtelier;
+    }
+
+    public void setIdAtelier(int idAtelier) {
+        this.idAtelier = idAtelier;
+    }
 
     public String getNom() {
         return nom;
@@ -122,6 +134,10 @@ public class Atelier {
         return Collections.unmodifiableList(operateurs);
     }
 
+    public List<EvenementMachine> getEvenements() {
+        return Collections.unmodifiableList(evenements);
+    }
+
     // ===================== Machines =====================
 
     // Renvoie la machine de cette référence, ou null si elle n'existe pas
@@ -175,13 +191,53 @@ public class Atelier {
         m.setY(y);
     }
 
+    // Change l'état d'une machine, à l'instant présent
     public void changerEtatMachine(String ref, EtatMachine etat) {
+        changerEtatMachine(ref, etat, null, null, LocalDateTime.now());
+    }
+
+    /**
+     * Change l'état d'une machine à une date donnée. Si la machine s'arrête (panne ou maintenance)
+     * ou redémarre, un événement est enregistré automatiquement dans le journal des pannes.
+     * Le code de l'opérateur et la cause sont facultatifs (on peut passer null).
+     */
+    public void changerEtatMachine(String ref, EtatMachine etat, String codeOperateur,
+                                   String cause, LocalDateTime quand) {
         Machine m = trouverMachine(ref);
         if (m == null) {
             throw new IllegalArgumentException("Machine introuvable : " + ref);
         }
         if (etat == null) {
             throw new IllegalArgumentException("L'état de la machine est obligatoire.");
+        }
+        if (quand == null) {
+            throw new IllegalArgumentException("La date du changement d'état est obligatoire.");
+        }
+        boolean etaitArretee = estArretee(m.getEtat());
+        boolean devientArretee = estArretee(etat);
+
+        // Un événement n'existe que si la machine passe de « en marche » à « arrêtée » ou l'inverse
+        // (disponible <-> occupée, ou panne <-> maintenance, ne changent rien pour la fiabilité)
+        if (etaitArretee != devientArretee) {
+            EvenementMachine dernier = dernierEvenement(m.getRefMachine());
+            if (dernier != null && quand.isBefore(dernier.getDateHeure())) {
+                DateTimeFormatter format = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+                throw new IllegalArgumentException("La date " + quand.format(format)
+                        + " est antérieure au dernier événement de la machine " + m.getRefMachine()
+                        + " (" + dernier.getDateHeure().format(format) + ").");
+            }
+            TypeEvenement type = devientArretee ? TypeEvenement.ARRET : TypeEvenement.DEMARRAGE;
+            String causeFinale;
+            if (cause != null && !cause.trim().isEmpty()) {
+                causeFinale = cause.trim();
+            } else if (devientArretee) {
+                causeFinale = etat.name().toLowerCase(); // « panne » ou « maintenance »
+            } else {
+                causeFinale = "x"; // comme dans le carnet de l'énoncé
+            }
+            String operateur = (codeOperateur == null || codeOperateur.trim().isEmpty())
+                    ? null : codeOperateur.trim();
+            evenements.add(new EvenementMachine(m.getRefMachine(), quand, type, operateur, causeFinale));
         }
         m.setEtat(etat);
     }
@@ -213,6 +269,12 @@ public class Atelier {
                 if (memeRef(competences.get(i).getRefMachine(), m.getRefMachine())) {
                     competences.remove(i);
                 }
+            }
+        }
+        // Son journal de pannes disparaît avec elle
+        for (int i = evenements.size() - 1; i >= 0; i--) {
+            if (memeRef(evenements.get(i).getRefMachine(), m.getRefMachine())) {
+                evenements.remove(i);
             }
         }
         machines.remove(m);
@@ -494,7 +556,7 @@ public class Atelier {
         op.setdOperation(designation.trim());
         op.setType(type.trim());
         op.setEquipement(equipement);
-        op.setDureeOpreration(duree);
+        op.setDureeOperation(duree);
         // Si l'équipement a changé, la liste des équipements des gammes concernées doit suivre
         for (Gamme g : gammes) {
             recalculerEquipements(g);
@@ -617,6 +679,72 @@ public class Atelier {
         gammes.remove(g);
     }
 
+    // ===================== Fiabilité des machines =====================
+    // Le calcul est dans AnalyseFiabilite : ici on lui donne les machines de l'atelier et le journal.
+
+    public List<ResultatFiabilite> calculerFiabilite(LocalDate debut, LocalDate fin) {
+        return AnalyseFiabilite.calculer(refsMachines(), evenements, debut, fin);
+    }
+
+    public List<ResultatFiabilite> calculerFiabiliteMois(int annee, int mois) {
+        return AnalyseFiabilite.calculerMois(refsMachines(), evenements, annee, mois);
+    }
+
+    public List<ResultatFiabilite> calculerFiabiliteAnnee(int annee) {
+        return AnalyseFiabilite.calculerAnnee(refsMachines(), evenements, annee);
+    }
+
+    // ===================== Base de données (MySQL) =====================
+
+    // Ajout de l'atelier dans la bdd
+    public void saveInDB(Connection con) throws SQLException {
+        try (PreparedStatement insert = con.prepareStatement(
+                "INSERT INTO Atelier (idAtelier, Nom, Adresse) VALUES (?, ?, ?)")) {
+            insert.setInt(1, this.getIdAtelier());
+            insert.setString(2, this.getNom());
+            insert.setString(3, this.getAdresse());
+            insert.executeUpdate();
+        }
+    }
+
+    // Modif des infos de l'atelier
+    public void updateInDB(Connection con) throws SQLException {
+        try (PreparedStatement update = con.prepareStatement(
+                "UPDATE Atelier SET Nom = ?, Adresse = ? WHERE idAtelier = ?")) {
+            update.setString(1, this.getNom());
+            update.setString(2, this.getAdresse());
+            update.setInt(3, this.getIdAtelier());
+            update.executeUpdate();
+        }
+    }
+
+    // Suppr de l'atelier dans la bdd
+    public void deleteInDB(Connection con) throws SQLException {
+        try (PreparedStatement delete = con.prepareStatement(
+                "DELETE FROM Atelier WHERE idAtelier = ?")) {
+            delete.setInt(1, this.getIdAtelier());
+            delete.executeUpdate();
+        }
+    }
+
+    // Récup d'un atelier à partir de son id
+    public static Atelier findById(Connection con, int id) throws SQLException {
+        try (PreparedStatement select = con.prepareStatement(
+                "SELECT * FROM Atelier WHERE idAtelier = ?")) {
+            select.setInt(1, id);
+            try (ResultSet rs = select.executeQuery()) {
+                if (rs.next()) {
+                    Atelier atelier = new Atelier(
+                            rs.getString("Nom"),
+                            rs.getString("Adresse"));
+                    atelier.setIdAtelier(rs.getInt("idAtelier"));
+                    return atelier;
+                }
+            }
+        }
+        return null;
+    }
+
     // ===================== Outils internes =====================
 
     // Renvoie l'équipement (machine ou poste) de cette référence, ou null s'il n'existe pas
@@ -676,6 +804,31 @@ public class Atelier {
         }
     }
 
+    // Une machine est « arrêtée » en panne ou en maintenance ; disponible ou occupée, elle est en marche
+    private static boolean estArretee(EtatMachine etat) {
+        return etat == EtatMachine.PANNE || etat == EtatMachine.MAINTENANCE;
+    }
+
+    // Le plus récent événement de cette machine, ou null s'il n'y en a pas
+    private EvenementMachine dernierEvenement(String refMachine) {
+        EvenementMachine dernier = null;
+        for (EvenementMachine e : evenements) {
+            if (memeRef(e.getRefMachine(), refMachine)
+                    && (dernier == null || e.getDateHeure().isAfter(dernier.getDateHeure()))) {
+                dernier = e;
+            }
+        }
+        return dernier;
+    }
+
+    private List<String> refsMachines() {
+        List<String> refs = new ArrayList<>();
+        for (Machine m : machines) {
+            refs.add(m.getRefMachine());
+        }
+        return refs;
+    }
+
     // Une référence d'équipement est unique, qu'on soit une machine ou un poste
     private boolean referenceEquipementExiste(String ref) {
         for (Machine m : machines) {
@@ -709,67 +862,5 @@ public class Atelier {
         if (valeur == null || valeur.trim().isEmpty()) {
             throw new IllegalArgumentException(nomDuChamp + " ne peut pas être vide.");
         }
-    }
-    // ajout de l'atelier dans la bdd
-    public void saveInDB(Connection con) throws SQLException {
-        try (PreparedStatement insert = con.prepareStatement(
-                "INSERT INTO Atelier (idAtelier, Nom, Adresse) VALUES (?, ?, ?)")) {
-
-            insert.setInt(1, this.getIdAtelier());
-            insert.setString(2, this.getNom());
-            insert.setString(3, this.getAdresse());
-            insert.executeUpdate();
-        }
-    }
-    // modif des infos de l'atelier
-    public void updateInDB(Connection con) throws SQLException {
-        try (PreparedStatement update = con.prepareStatement(
-                "UPDATE Atelier SET Nom = ?, Adresse = ? WHERE idAtelier = ?")) {
-
-            update.setString(1, this.getNom());
-            update.setString(2, this.getAdresse());
-            update.setInt(3, this.getIdAtelier());
-            update.executeUpdate();
-        }
-    }
-    // suppr de l'atelier dans la bdd
-    public void deleteInDB(Connection con) throws SQLException {
-        try (PreparedStatement delete = con.prepareStatement(
-                "DELETE FROM Atelier WHERE idAtelier = ?")) {
-
-            delete.setInt(1, this.getIdAtelier());
-            delete.executeUpdate();
-        }
-    }
-    // récup d'un atelier à partir de son id
-    public static Atelier findById(Connection con, int id)
-            throws SQLException {
-
-        try (PreparedStatement select = con.prepareStatement(
-                "SELECT * FROM Atelier WHERE idAtelier = ?")) {
-
-            select.setInt(1, id);
-
-            try (ResultSet rs = select.executeQuery()) {
-                if (rs.next()) {
-                    Atelier atelier = new Atelier(
-                            rs.getString("Nom"),
-                            rs.getString("Adresse"));
-
-                    atelier.setIdAtelier(rs.getInt("idAtelier"));
-                    return atelier;
-                }
-            }
-        }
-
-        return null;
-    }
-
-    public boolean isPresent() {
-        throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
-    }
-
-    public Atelier get() {
-        throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
     }
 }

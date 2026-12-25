@@ -28,6 +28,7 @@ import fr.insa.toto.model.EtatOperateur;
 import fr.insa.toto.model.Machine;
 import fr.insa.toto.model.Operateur;
 import fr.insa.toto.model.Produit;
+import java.time.LocalDateTime;
 import java.util.Arrays;
 
 // Construit un petit atelier de démonstration EN PASSANT PAR LES MÉTHODES D'Atelier :
@@ -38,11 +39,28 @@ public class AtelierDemo {
     public static Atelier creer() {
         Atelier a = new Atelier("Atelier de démonstration", "1 rue de l'Industrie, Strasbourg");
 
+        // Toutes les machines démarrent disponibles : leur état change ensuite avec le carnet de maintenance
         a.ajouterMachine(new Machine("Mach_1", "Scie sauteuse", "Découpe", 7f, 3f, 4f, EtatMachine.DISPONIBLE));
-        a.ajouterMachine(new Machine("Mach_2", "Scie circulaire", "Découpe", 4f, 2f, 5f, EtatMachine.OCCUPE));
+        a.ajouterMachine(new Machine("Mach_2", "Scie circulaire", "Découpe", 4f, 2f, 5f, EtatMachine.DISPONIBLE));
         a.ajouterMachine(new Machine("Mach_3", "Perceuse", "Perçage", 5f, 9f, 8f, EtatMachine.DISPONIBLE));
-        a.ajouterMachine(new Machine("Mach_4", "Imprimante 3D", "Impression 3D", 12f, 6f, 4f, EtatMachine.PANNE));
+        a.ajouterMachine(new Machine("Mach_4", "Imprimante 3D", "Impression 3D", 12f, 6f, 4f, EtatMachine.DISPONIBLE));
         a.ajouterMachine(new Machine("Mach_5", "Sableuse", "Ponçage", 2.5f, 3f, 1f, EtatMachine.DISPONIBLE));
+
+        // Le carnet de maintenance de l'énoncé de l'étape 3 : chaque ligne est un changement d'état daté.
+        // PANNE ou MAINTENANCE = arrêt (A), DISPONIBLE = redémarrage (D).
+        etat(a, "Mach_5", 2020, 1, 20, 6, 42, EtatMachine.PANNE, "OP102", "panne");
+        etat(a, "Mach_3", 2020, 1, 20, 7, 34, EtatMachine.PANNE, "OP110", "panne");
+        etat(a, "Mach_5", 2020, 1, 20, 11, 40, EtatMachine.DISPONIBLE, "OP213", "x");
+        etat(a, "Mach_2", 2020, 1, 20, 12, 18, EtatMachine.PANNE, "OP103", "accident");
+        etat(a, "Mach_4", 2020, 1, 20, 13, 25, EtatMachine.MAINTENANCE, "OP221", "maintenance");
+        etat(a, "Mach_3", 2020, 1, 20, 15, 12, EtatMachine.DISPONIBLE, "OP123", "x");
+        etat(a, "Mach_4", 2020, 1, 20, 16, 27, EtatMachine.DISPONIBLE, "OP114", "x");
+        etat(a, "Mach_5", 2020, 3, 15, 16, 36, EtatMachine.PANNE, "OP320", "panne");
+        etat(a, "Mach_5", 2020, 3, 15, 18, 20, EtatMachine.DISPONIBLE, "OP210", "x");
+        etat(a, "Mach_1", 2020, 4, 2, 18, 35, EtatMachine.PANNE, "OP321", "panne");
+        etat(a, "Mach_1", 2020, 4, 2, 19, 32, EtatMachine.DISPONIBLE, "OP102", "x");
+        // Mach_2 est restée en panne (pas de redémarrage dans l'extrait). Mach_4 est en cours d'utilisation.
+        a.changerEtatMachine("Mach_4", EtatMachine.OCCUPE);
 
         a.creerPoste("Poste_1", "Découpage", Arrays.asList("Mach_1", "Mach_2"));
 
@@ -69,5 +87,11 @@ public class AtelierDemo {
         a.ajouterCompetence("OP103", "Mach_4");
 
         return a;
+    }
+
+    // Raccourci : change l'état d'une machine à une date donnée (ce qui enregistre l'événement)
+    private static void etat(Atelier a, String machine, int an, int mois, int jour, int heure, int minute,
+                             EtatMachine nouvelEtat, String operateur, String cause) {
+        a.changerEtatMachine(machine, nouvelEtat, operateur, cause, LocalDateTime.of(an, mois, jour, heure, minute));
     }
 }
