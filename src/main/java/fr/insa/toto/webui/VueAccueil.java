@@ -54,16 +54,16 @@ public class VueAccueil extends VerticalLayout {
         setSpacing(true);
 
         H2 titre = new H2("Tableau de bord — " + atelier.getNom());
-        titre.getStyle().set("color", "#4A4E69").set("margin", "0");
+        titre.getStyle().set("margin", "0");
 
         Paragraph sousTitre = new Paragraph(
                 "Bienvenue dans l'application de gestion de l'atelier de fabrication. "
                 + "Utilisez le menu à gauche pour accéder à chaque entité."
         );
-        sousTitre.getStyle().set("color", "#6C757D").set("margin", "0");
+        sousTitre.getStyle().set("margin", "0");
 
         H3 titreContenu = new H3("Contenu de l'atelier");
-        titreContenu.getStyle().set("color", "#4A4E69").set("margin-top", "16px").set("margin-bottom", "8px");
+        titreContenu.getStyle().set("margin-top", "16px").set("margin-bottom", "8px");
 
         FlexLayout cartes = new FlexLayout();
         cartes.setFlexWrap(FlexLayout.FlexWrap.WRAP);
@@ -71,39 +71,37 @@ public class VueAccueil extends VerticalLayout {
         cartes.getStyle().set("gap", "16px");
 
         cartes.add(
-                creerCarte("Produits", nbProduits, "#FAD2E1", "#9D174D"),
-                creerCarte("Gammes", nbGammes, "#D8F3DC", "#2D6A4F"),
-                creerCarte("Opérations", nbOperations, "#FFE5D9", "#B45309"),
-                creerCarte("Machines", nbMachines, "#DDE5FF", "#1E3A8A"),
-                creerCarte("Postes", nbPostes, "#F5EFE6", "#4A4E69"),
-                creerCarte("Opérateurs", nbOperateurs, "#EDE7F6", "#4C1D95")
+                creerCarte("Produits", nbProduits),
+                creerCarte("Gammes", nbGammes),
+                creerCarte("Opérations", nbOperations),
+                creerCarte("Machines", nbMachines),
+                creerCarte("Postes", nbPostes),
+                creerCarte("Opérateurs", nbOperateurs)
         );
 
         add(titre, sousTitre, titreContenu, cartes);
         rafraichir();
     }
 
-    private Div creerCarte(String label, Span valeur, String bg, String couleur) {
+    private Div creerCarte(String label, Span valeur) {
         Div carte = new Div();
         carte.getStyle()
-                .set("background-color", bg)
-                .set("border-radius", "16px")
+                .set("background-color", "#F5F5F5")
+                .set("border", "1px solid #E0E0E0")
+                .set("border-radius", "6px")
                 .set("padding", "20px 28px")
-                .set("min-width", "160px")
-                .set("box-shadow", "0 2px 6px rgba(0, 0, 0, 0.04)");
+                .set("min-width", "160px");
 
         valeur.getStyle()
                 .set("display", "block")
                 .set("font-size", "2rem")
                 .set("font-weight", "700")
-                .set("color", couleur)
                 .set("line-height", "1.1");
 
         Span texte = new Span(label);
         texte.getStyle()
                 .set("display", "block")
                 .set("font-size", "0.95rem")
-                .set("color", "#4A4E69")
                 .set("margin-top", "4px");
 
         carte.add(valeur, texte);

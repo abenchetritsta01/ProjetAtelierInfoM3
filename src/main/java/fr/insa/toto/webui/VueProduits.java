@@ -60,7 +60,7 @@ public class VueProduits extends VerticalLayout {
         setSpacing(true);
 
         H2 titre = new H2("Produits");
-        titre.getStyle().set("color", "#4A4E69").set("margin", "0");
+        titre.getStyle().set("margin", "0");
 
         // Filtre de recherche
         filtre.setPlaceholder("Rechercher un produit...");
@@ -88,7 +88,6 @@ public class VueProduits extends VerticalLayout {
         // Formulaire CRUD
         Button btnAjouter = new Button("Ajouter", e -> ajouterProduit());
         btnAjouter.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
-        btnAjouter.getStyle().set("background-color", "#A8DADC").set("color", "#1D3557");
 
         Button btnModifier = new Button("Modifier", e -> modifierProduit());
         Button btnSupprimer = new Button("Supprimer", e -> confirmerSuppression());
@@ -104,10 +103,7 @@ public class VueProduits extends VerticalLayout {
         HorizontalLayout form = new HorizontalLayout(champCode, champDesignation, btnAjouter, btnModifier, btnSupprimer, btnVider);
         form.setDefaultVerticalComponentAlignment(Alignment.END);
         form.setWidthFull();
-        form.getStyle()
-                .set("background-color", "#FFF1F2")
-                .set("padding", "16px")
-                .set("border-radius", "12px");
+        form.setPadding(true);
 
         add(titre, filtre, grid, form);
         rafraichir();
@@ -134,7 +130,9 @@ public class VueProduits extends VerticalLayout {
                         || (p.getCodeProduit() != null && p.getCodeProduit().toLowerCase().contains(texte)))
                 .collect(Collectors.toList());
         grid.setItems(filtres);
-    }private void ajouterProduit() {
+    }
+
+    private void ajouterProduit() {
         String code = champCode.getValue().trim();
         String des = champDesignation.getValue().trim();
         if (code.isEmpty() || des.isEmpty()) {

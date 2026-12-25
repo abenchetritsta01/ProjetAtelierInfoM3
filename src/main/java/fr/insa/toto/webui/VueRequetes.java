@@ -39,6 +39,7 @@ import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.data.value.ValueChangeMode;
 import fr.insa.beuvron.utils.database.ConnectionPool;
 import fr.insa.toto.model.Atelier;
+import fr.insa.toto.model.EtatMachine;
 import fr.insa.toto.model.Gamme;
 import fr.insa.toto.model.Machine;
 import fr.insa.toto.model.Operateur;
@@ -46,7 +47,10 @@ import fr.insa.toto.model.Operation;
 import fr.insa.toto.model.Poste;
 import fr.insa.toto.model.Produit;
 import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -55,6 +59,13 @@ public class VueRequetes extends VerticalLayout {
 
     private final Atelier atelier;
     private final VerticalLayout contenuOnglet = new VerticalLayout();
+    private final Tabs tabs;
+    private final Tab tab1 = new Tab("1. Produits");
+    private final Tab tab2 = new Tab("2. Coût gamme");
+    private final Tab tab3 = new Tab("3. Durée gamme");
+    private final Tab tab4 = new Tab("4. Machines / op.");
+    private final Tab tab5 = new Tab("5. Créer poste");
+    private final Tab tab6 = new Tab("6. Opérateurs / machine");
 
     public VueRequetes(Atelier atelier) {
         this.atelier = atelier;
@@ -63,52 +74,138 @@ public class VueRequetes extends VerticalLayout {
         setSpacing(true);
 
         H2 titre = new H2("Requêtes métier");
-        titre.getStyle().set("color", "#4A4E69").set("margin", "0");
 
-        Tab tab1 = new Tab("1. Produits");
-        Tab tab2 = new Tab("2. Coût gamme");
-        Tab tab3 = new Tab("3. Durée gamme");
-        Tab tab4 = new Tab("4. Machines / op.");
-        Tab tab5 = new Tab("5. Créer poste");
-        Tab tab6 = new Tab("6. Opérateurs / machine");
-
-        Tabs tabs = new Tabs(tab1, tab2, tab3, tab4, tab5, tab6);
+        tabs = new Tabs(tab1, tab2, tab3, tab4, tab5, tab6);
         tabs.setWidthFull();
 
         contenuOnglet.setSizeFull();
         contenuOnglet.setPadding(true);
-        contenuOnglet.getStyle()
-                .set("background-color", "#FFFFFF")
-                .set("border-radius", "12px")
-                .set("border", "1px solid #EAE4E9");
 
-        tabs.addSelectedChangeListener(e -> {
-            Tab selected = e.getSelectedTab();
-            contenuOnglet.removeAll();
-            if (selected == tab1) {
-                contenuOnglet.add(creerOngletProduits());
-            } else if (selected == tab2) {
-                contenuOnglet.add(creerOngletCoutGamme());
-            } else if (selected == tab3) {
-                contenuOnglet.add(creerOngletDureeGamme());
-            } else if (selected == tab4) {
-                contenuOnglet.add(creerOngletMachinesPourOp());
-            } else if (selected == tab5) {
-                contenuOnglet.add(creerOngletCreerPoste());
-            } else if (selected == tab6) {
-                contenuOnglet.add(creerOngletOperateursPourMachine());
-            }
-        });
+        tabs.addSelectedChangeListener(e -> afficherOnglet(e.getSelectedTab()));
 
         add(titre, tabs, contenuOnglet);
         setFlexGrow(1, contenuOnglet);
 
         // Afficher le premier onglet par défaut
-        contenuOnglet.add(creerOngletProduits());
+        afficherOnglet(tab1);
+    }
+
+    private void afficherOnglet(Tab selected) {
+        contenuOnglet.removeAll();
+        if (selected == tab1) {
+            contenuOnglet.add(creerOngletProduits());
+        } else if (selected == tab2) {
+            contenuOnglet.add(creerOngletCoutGamme());
+        } else if (selected == tab3) {
+            contenuOnglet.add(creerOngletDureeGamme());
+        } else if (selected == tab4) {
+            contenuOnglet.add(creerOngletMachinesPourOp());
+        } else if (selected == tab5) {
+            contenuOnglet.add(creerOngletCreerPoste());
+        } else if (selected == tab6) {
+            contenuOnglet.add(creerOngletOperateursPourMachine());
+        }
     }
 
     public void rafraichir() {
-        // Les onglets relisent directement depuis atelier à chaque clic
+        afficherOnglet(tabs.getSelectedTab());
+    }
+
+    // --- Méthodes utilitaires de chargement depuis MySQL ---
+    private List<Produit> chargerProduits() {
+        List<Produit> liste = new ArrayList<>();
+        try (Connection con = ConnectionPool.getConnection();
+             PreparedStatement pst = con.prepareStatement("SELECT CodeProduit FROM Produit ORDER BY CodeProduit");
+             ResultSet rs = pst.executeQuery()) {
+            while (rs.next()) {
+                Produit p = Produit.findByRef(con, rs.getString("CodeProduit"));
+                if (p != null) {
+                    liste.add(p);
+                }
+            }
+        } catch (SQLException ex) {
+            Notification.show("Erreur BDD (Produits) : " + ex.getMessage(), 5000, Notification.Position.MIDDLE);
+        }
+        return liste;
+    }
+
+    private List<Gamme> chargerGammes() {
+        List<Gamme> liste = new ArrayList<>();
+        try (Connection con = ConnectionPool.getConnection();
+             PreparedStatement pst = con.prepareStatement("SELECT RefGamme FROM Gamme ORDER BY RefGamme");
+             ResultSet rs = pst.executeQuery()) {
+            while (rs.next()) {
+                Gamme g = Gamme.findByRef(con, rs.getString("RefGamme"));
+                if (g != null) {
+                    liste.add(g);
+                }
+            }
+        } catch (SQLException ex) {
+            Notification.show("Erreur BDD (Gammes) : " + ex.getMessage(), 5000, Notification.Position.MIDDLE);
+        }
+        return liste;
+    }
+
+    private List<Operation> chargerOperations() {
+        List<Operation> liste = new ArrayList<>();
+        try (Connection con = ConnectionPool.getConnection();
+             PreparedStatement pst = con.prepareStatement("SELECT RefOperation FROM Operation ORDER BY RefOperation");
+             ResultSet rs = pst.executeQuery()) {
+            while (rs.next()) {
+                Operation op = Operation.findByRef(con, rs.getString("RefOperation"));
+                if (op != null) {
+                    liste.add(op);
+                }
+            }
+        } catch (SQLException ex) {
+            Notification.show("Erreur BDD (Opérations) : " + ex.getMessage(), 5000, Notification.Position.MIDDLE);
+        }
+        return liste;
+    }
+
+    private List<Machine> chargerMachines() {
+        List<Machine> liste = new ArrayList<>();
+        String sql = "SELECT e.RefEquipement, e.dEquipement, m.Type, m.Cout, m.X, m.Y, m.Etat "
+                + "FROM Machine m "
+                + "JOIN Equipement e ON m.RefEquipement = e.RefEquipement "
+                + "ORDER BY e.RefEquipement";
+        try (Connection con = ConnectionPool.getConnection();
+             PreparedStatement pst = con.prepareStatement(sql);
+             ResultSet rs = pst.executeQuery()) {
+            while (rs.next()) {
+                String etatStr = rs.getString("Etat");
+                EtatMachine etat = etatStr != null ? EtatMachine.valueOf(etatStr) : EtatMachine.DISPONIBLE;
+                liste.add(new Machine(
+                        rs.getString("RefEquipement"),
+                        rs.getString("dEquipement"),
+                        rs.getString("Type"),
+                        rs.getFloat("Cout"),
+                        rs.getFloat("X"),
+                        rs.getFloat("Y"),
+                        etat
+                ));
+            }
+        } catch (SQLException ex) {
+            Notification.show("Erreur BDD (Machines) : " + ex.getMessage(), 5000, Notification.Position.MIDDLE);
+        }
+        return liste;
+    }
+
+    private List<Operateur> chargerOperateurs() {
+        List<Operateur> liste = new ArrayList<>();
+        try (Connection con = ConnectionPool.getConnection();
+             PreparedStatement pst = con.prepareStatement("SELECT Code FROM Operateur ORDER BY Code");
+             ResultSet rs = pst.executeQuery()) {
+            while (rs.next()) {
+                Operateur o = Operateur.findByRef(con, rs.getString("Code"));
+                if (o != null) {
+                    liste.add(o);
+                }
+            }
+        } catch (SQLException ex) {
+            Notification.show("Erreur BDD (Opérateurs) : " + ex.getMessage(), 5000, Notification.Position.MIDDLE);
+        }
+        return liste;
     }
 
     // --- 1. Rechercher des produits (par critères) ---
@@ -130,10 +227,12 @@ public class VueRequetes extends VerticalLayout {
         grid.addColumn(Produit::getCodeProduit).setHeader("Code").setSortable(true);
         grid.addColumn(Produit::getDproduit).setHeader("Désignation").setSortable(true);
 
+        List<Produit> tousProduits = chargerProduits();
+
         Runnable filtrer = () -> {
             String c = critereCode.getValue() != null ? critereCode.getValue().trim().toLowerCase() : "";
             String d = critereDes.getValue() != null ? critereDes.getValue().trim().toLowerCase() : "";
-            List<Produit> res = atelier.getProduits().stream()
+            List<Produit> res = tousProduits.stream()
                     .filter(p -> (c.isEmpty() || (p.getCodeProduit() != null && p.getCodeProduit().toLowerCase().contains(c)))
                             && (d.isEmpty() || (p.getDproduit() != null && p.getDproduit().toLowerCase().contains(d))))
                     .collect(Collectors.toList());
@@ -165,10 +264,10 @@ public class VueRequetes extends VerticalLayout {
         ComboBox<Gamme> combo = new ComboBox<>("Choisir une gamme");
         combo.setItemLabelGenerator(g -> g.getRefGamme()
                 + (g.getProduit() != null ? " — " + g.getProduit().getDproduit() : ""));
-        combo.setItems(atelier.getGammes());
+        combo.setItems(chargerGammes());
         combo.setWidth("340px");
 
-        Div resultat = creerCarteResultat("Sélectionnez une gamme", "#FDE2E4", "#9D174D");
+        Div resultat = creerCarteResultat("Sélectionnez une gamme");
 
         combo.addValueChangeListener(e -> {
             Gamme g = e.getValue();
@@ -191,10 +290,10 @@ public class VueRequetes extends VerticalLayout {
         ComboBox<Gamme> combo = new ComboBox<>("Choisir une gamme");
         combo.setItemLabelGenerator(g -> g.getRefGamme()
                 + (g.getProduit() != null ? " — " + g.getProduit().getDproduit() : ""));
-        combo.setItems(atelier.getGammes());
+        combo.setItems(chargerGammes());
         combo.setWidth("340px");
 
-        Div resultat = creerCarteResultat("Sélectionnez une gamme", "#E2ECE9", "#2D6A4F");
+        Div resultat = creerCarteResultat("Sélectionnez une gamme");
 
         combo.addValueChangeListener(e -> {
             Gamme g = e.getValue();
@@ -216,8 +315,9 @@ public class VueRequetes extends VerticalLayout {
         layout.setPadding(false);
 
         ComboBox<Operation> comboOp = new ComboBox<>("Choisir une opération");
-        comboOp.setItems(atelier.getOperations());
-        comboOp.setItemLabelGenerator(Operation::getRefOperation);
+        comboOp.setItems(chargerOperations());
+        comboOp.setItemLabelGenerator(op -> op.getRefOperation()
+                + (op.getdOperation() != null ? " - " + op.getdOperation() : ""));
         comboOp.setWidth("320px");
 
         Grid<Machine> grid = new Grid<>(Machine.class, false);
@@ -225,13 +325,15 @@ public class VueRequetes extends VerticalLayout {
         grid.addColumn(Machine::getRefEquipement).setHeader("Réf. Machine").setSortable(true);
         grid.addColumn(Machine::getdEquipement).setHeader("Désignation").setSortable(true);
 
+        List<Machine> toutesMachines = chargerMachines();
+
         comboOp.addValueChangeListener(e -> {
             Operation op = e.getValue();
             if (op == null) {
                 grid.setItems();
                 return;
             }
-            List<Machine> dispos = atelier.getMachines().stream()
+            List<Machine> dispos = toutesMachines.stream()
                     .filter(m -> op.getEquipement() == null
                             || m.getRefEquipement().equals(op.getEquipement().getRefEquipement()))
                     .collect(Collectors.toList());
@@ -252,13 +354,9 @@ public class VueRequetes extends VerticalLayout {
         TextField champDes = new TextField("Désignation");
 
         MultiSelectListBox<Machine> listeMachines = new MultiSelectListBox<>();
-        listeMachines.setItems(atelier.getMachines());
+        listeMachines.setItems(chargerMachines());
         listeMachines.setItemLabelGenerator(m -> m.getRefEquipement() + " - " + m.getdEquipement());
         listeMachines.setMaxHeight("220px");
-        listeMachines.getStyle()
-                .set("border", "1px solid #EAE4E9")
-                .set("border-radius", "8px")
-                .set("padding", "6px");
 
         Button btnCreer = new Button("Créer le poste", e -> {
             String ref = champRef.getValue().trim();
@@ -269,12 +367,11 @@ public class VueRequetes extends VerticalLayout {
                 return;
             }
             try (Connection con = ConnectionPool.getConnection()) {
-                Poste poste = new Poste(ref, des); // <-- adapte si constructeur différent
+                Poste poste = new Poste(ref, des);
                 for (Machine m : choisies) {
-                    poste.ajouterMachine(m); // <-- adapte si nom différent
+                    poste.ajouterMachine(m);
                 }
                 poste.saveInDB(con);
-                atelier.getPostes().add(poste);
                 champRef.clear();
                 champDes.clear();
                 listeMachines.deselectAll();
@@ -284,7 +381,6 @@ public class VueRequetes extends VerticalLayout {
             }
         });
         btnCreer.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
-        btnCreer.getStyle().set("background-color", "#A8DADC").set("color", "#1D3557");
 
         layout.add(new HorizontalLayout(champRef, champDes), new Span("Machines à regrouper :"), listeMachines, btnCreer);
         return layout;
@@ -297,7 +393,7 @@ public class VueRequetes extends VerticalLayout {
         layout.setPadding(false);
 
         ComboBox<Machine> comboMachine = new ComboBox<>("Choisir une machine");
-        comboMachine.setItems(atelier.getMachines());
+        comboMachine.setItems(chargerMachines());
         comboMachine.setItemLabelGenerator(m -> m.getRefEquipement() + " - " + m.getdEquipement());
         comboMachine.setWidth("340px");
 
@@ -306,13 +402,15 @@ public class VueRequetes extends VerticalLayout {
         grid.addColumn(Operateur::getNom).setHeader("Nom").setSortable(true);
         grid.addColumn(Operateur::getPrenom).setHeader("Prénom").setSortable(true);
 
+        List<Operateur> tousOperateurs = chargerOperateurs();
+
         comboMachine.addValueChangeListener(e -> {
             Machine m = e.getValue();
             if (m == null) {
                 grid.setItems();
                 return;
             }
-            List<Operateur> ops = atelier.getOperateurs().stream()
+            List<Operateur> ops = tousOperateurs.stream()
                     .filter(op -> op.estCompetentSur(m))
                     .collect(Collectors.toList());
             grid.setItems(ops);
@@ -323,14 +421,13 @@ public class VueRequetes extends VerticalLayout {
         return layout;
     }
 
-    private Div creerCarteResultat(String texte, String fond, String couleur) {
+    private Div creerCarteResultat(String texte) {
         Div div = new Div(new Span(texte));
         div.getStyle()
-                .set("background-color", fond)
-                .set("color", couleur)
-                .set("padding", "18px 24px")
-                .set("border-radius", "12px")
-                .set("font-size", "1.2rem")
+                .set("background-color", "#F5F5F5")
+                .set("color", "#333333")
+                .set("padding", "14px 20px")
+                .set("border-radius", "6px")
                 .set("font-weight", "600");
         return div;
     }

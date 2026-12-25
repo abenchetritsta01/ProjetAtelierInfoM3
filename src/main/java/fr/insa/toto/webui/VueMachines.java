@@ -13,7 +13,10 @@ import fr.insa.toto.model.Atelier;
 import fr.insa.toto.model.EtatMachine;
 import fr.insa.toto.model.Machine;
 import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -86,13 +89,12 @@ public class VueMachines extends VerticalLayout {
             float y = nfY.getValue() != null ? nfY.getValue().floatValue() : 0f;
 
             Machine m = new Machine(
-                    tfRef.getValue(),
-                    tfDesignation.getValue(),
-                    tfType.getValue(),
+                    tfRef.getValue().trim(),
+                    tfDesignation.getValue().trim(),
+                    tfType.getValue().trim(),
                     cout, x, y,
                     cbEtat.getValue()
             );
-            atelier.ajouterMachine(m);
 
             try (Connection con = ConnectionPool.getConnection()) {
                 m.saveInDB(con);
@@ -108,19 +110,24 @@ public class VueMachines extends VerticalLayout {
 
     private void modifierMachine() {
         try {
-            String ref = tfRef.getValue();
+            Machine m = grid.asSingleSelect().getValue();
+            if (m == null) {
+                Notification.show("Sélectionnez une machine à modifier.");
+                return;
+            }
             float cout = nfCout.getValue() != null ? nfCout.getValue().floatValue() : -1f;
             float x = nfX.getValue() != null ? nfX.getValue().floatValue() : 0f;
             float y = nfY.getValue() != null ? nfY.getValue().floatValue() : 0f;
 
-            atelier.modifierMachine(ref, tfDesignation.getValue(), tfType.getValue(), cout, x, y);
-            atelier.changerEtatMachine(ref, cbEtat.getValue());
+            m.setdMachine(tfDesignation.getValue().trim());
+            m.setType(tfType.getValue().trim());
+            m.setCout(cout);
+            m.setX(x);
+            m.setY(y);
+            m.setEtat(cbEtat.getValue());
 
-            Machine m = atelier.trouverMachine(ref);
-            if (m != null) {
-                try (Connection con = ConnectionPool.getConnection()) {
-                    m.updateInDB(con);
-                }
+            try (Connection con = ConnectionPool.getConnection()) {
+                m.updateInDB(con);
             }
 
             rafraichir();
@@ -132,15 +139,14 @@ public class VueMachines extends VerticalLayout {
 
     private void supprimerMachine() {
         try {
-            String ref = tfRef.getValue();
-            Machine m = atelier.trouverMachine(ref);
+            Machine m = grid.asSingleSelect().getValue();
+            if (m == null) {
+                Notification.show("Sélectionnez une machine à supprimer.");
+                return;
+            }
 
-            atelier.supprimerMachine(ref);
-
-            if (m != null) {
-                try (Connection con = ConnectionPool.getConnection()) {
-                    m.deleteInDB(con);
-                }
+            try (Connection con = ConnectionPool.getConnection()) {
+                m.deleteInDB(con);
             }
 
             rafraichir();
@@ -163,7 +169,30 @@ public class VueMachines extends VerticalLayout {
     }
 
     public void rafraichir() {
-        List<Machine> liste = atelier.getMachines();
+        List<Machine> liste = new ArrayList<>();
+        String sql = "SELECT e.RefEquipement, e.dEquipement, m.Type, m.Cout, m.X, m.Y, m.Etat "
+                + "FROM Machine m "
+                + "JOIN Equipement e ON m.RefEquipement = e.RefEquipement "
+                + "ORDER BY e.RefEquipement";
+        try (Connection con = ConnectionPool.getConnection();
+             PreparedStatement pst = con.prepareStatement(sql);
+             ResultSet rs = pst.executeQuery()) {
+            while (rs.next()) {
+                String etatStr = rs.getString("Etat");
+                EtatMachine etat = etatStr != null ? EtatMachine.valueOf(etatStr) : EtatMachine.DISPONIBLE;
+                liste.add(new Machine(
+                        rs.getString("RefEquipement"),
+                        rs.getString("dEquipement"),
+                        rs.getString("Type"),
+                        rs.getFloat("Cout"),
+                        rs.getFloat("X"),
+                        rs.getFloat("Y"),
+                        etat
+                ));
+            }
+        } catch (SQLException ex) {
+            Notification.show("Erreur BDD : " + ex.getMessage());
+        }
         if (Boolean.TRUE.equals(filtreDisponibles.getValue())) {
             liste = liste.stream()
                     .filter(m -> m.getEtat() == EtatMachine.DISPONIBLE)
