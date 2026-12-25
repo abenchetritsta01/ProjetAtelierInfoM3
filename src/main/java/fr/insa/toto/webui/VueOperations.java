@@ -1,0 +1,244 @@
+/*
+Copyright 2000- Francois de Bertrand de Beuvron
+
+This file is part of CoursBeuvron.
+
+CoursBeuvron is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+CoursBeuvron is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with CoursBeuvron.  If not, see <http://www.gnu.org/licenses/>.
+ */
+package fr.insa.toto.webui;
+
+/**
+ *
+ * @author halla
+ */
+import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.button.ButtonVariant;
+import com.vaadin.flow.component.combobox.ComboBox;
+import com.vaadin.flow.component.dialog.Dialog;
+import com.vaadin.flow.component.grid.Grid;
+import com.vaadin.flow.component.html.H2;
+import com.vaadin.flow.component.notification.Notification;
+import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
+import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+import com.vaadin.flow.component.textfield.NumberField;
+import com.vaadin.flow.component.textfield.TextField;
+import com.vaadin.flow.data.value.ValueChangeMode;
+import fr.insa.beuvron.utils.database.ConnectionPool;
+import fr.insa.toto.model.Atelier;
+import fr.insa.toto.model.Equipement;
+import fr.insa.toto.model.Operation;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Collectors;
+
+public class VueOperations extends VerticalLayout {
+
+    private final Atelier atelier;
+    private final Grid<Operation> grid = new Grid<>(Operation.class, false);
+    private final TextField filtre = new TextField();
+
+    private final TextField champRef = new TextField("Réf. Opération");
+    private final TextField champDes = new TextField("Désignation");
+    private final TextField champType = new TextField("Type (ex: Découpe)");
+    private final NumberField champDuree = new NumberField("Durée (heures)");
+    private final ComboBox<Equipement> champEquipement = new ComboBox<>("Équipement");
+
+    private Operation operationSelectionnee = null;
+
+    public VueOperations(Atelier atelier) {
+        this.atelier = atelier;
+        setSizeFull();
+        setPadding(true);
+        setSpacing(true);
+
+        H2 titre = new H2("Opérations");
+        titre.getStyle().set("color", "#4A4E69").set("margin", "0");
+
+        // Filtre
+        filtre.setPlaceholder("Rechercher une opération...");
+        filtre.setClearButtonVisible(true);
+        filtre.setValueChangeMode(ValueChangeMode.LAZY);
+        filtre.addValueChangeListener(e -> rafraichir());
+
+        champDuree.setMin(0);
+        champDuree.setStep(0.5);
+
+        champEquipement.setItemLabelGenerator(eq ->
+                eq.getRefEquipement() + " - " + (eq.getdEquipement() != null ? eq.getdEquipement() : "")
+        );
+
+        // Tableau
+        grid.setWidthFull();
+        setFlexGrow(1, grid);
+        grid.addColumn(Operation::getRefOperation).setHeader("Réf.").setSortable(true);
+        grid.addColumn(Operation::getdOperation).setHeader("Désignation").setSortable(true);
+        grid.addColumn(Operation::getType).setHeader("Type").setSortable(true);
+        grid.addColumn(op -> op.getEquipement() != null ? op.getEquipement().getRefEquipement() : "-")
+                .setHeader("Équipement").setSortable(true);
+        grid.addColumn(op -> String.format("%.2f h", op.getDureeOperation()))
+                .setHeader("Durée").setSortable(true);
+        grid.addColumn(op -> String.format("%.2f €", op.getCout()))
+                .setHeader("Coût").setSortable(true);
+
+        grid.asSingleSelect().addValueChangeListener(e -> {
+            operationSelectionnee = e.getValue();
+            if (operationSelectionnee != null) {
+                champRef.setValue(operationSelectionnee.getRefOperation() != null ? operationSelectionnee.getRefOperation() : "");
+                champRef.setEnabled(false); // clé primaire non modifiable
+                champDes.setValue(operationSelectionnee.getdOperation() != null ? operationSelectionnee.getdOperation() : "");
+                champType.setValue(operationSelectionnee.getType() != null ? operationSelectionnee.getType() : "");
+                champDuree.setValue((double) operationSelectionnee.getDureeOperation());
+                champEquipement.setValue(operationSelectionnee.getEquipement());
+            } else {
+                viderFormulaire();
+            }
+        });
+
+        // Formulaire CRUD
+        Button btnAjouter = new Button("Ajouter", e -> ajouterOperation());
+        btnAjouter.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+        btnAjouter.getStyle().set("background-color", "#A8DADC").set("color", "#1D3557");
+
+        Button btnModifier = new Button("Modifier", e -> modifierOperation());
+        Button btnSupprimer = new Button("Supprimer", e -> confirmerSuppression());
+        btnSupprimer.addThemeVariants(ButtonVariant.LUMO_ERROR);
+
+        Button btnVider = new Button("Nouveau / Vider", e -> {
+            grid.deselectAll();
+            viderFormulaire();
+        });
+
+        HorizontalLayout ligneChamps = new HorizontalLayout(champRef, champDes, champType, champDuree, champEquipement);
+        ligneChamps.setWidthFull();
+        HorizontalLayout ligneBoutons = new HorizontalLayout(btnAjouter, btnModifier, btnSupprimer, btnVider);
+
+        VerticalLayout form = new VerticalLayout(ligneChamps, ligneBoutons);
+        form.setWidthFull();
+        form.setSpacing(true);
+        form.getStyle()
+                .set("background-color", "#FFF1F2")
+                .set("padding", "16px")
+                .set("border-radius", "12px");
+
+        add(titre, filtre, grid, form);
+        rafraichir();
+    }
+
+    public void rafraichir() {
+        // Récupère les machines + postes comme équipements disponibles
+        List<Equipement> equipements = new ArrayList<>();
+        if (atelier.getMachines() != null) {
+            equipements.addAll(atelier.getMachines());
+        }
+        if (atelier.getPostes() != null) {
+            equipements.addAll(atelier.getPostes());
+        }
+        champEquipement.setItems(equipements);
+
+        String texte = filtre.getValue() != null ? filtre.getValue().trim().toLowerCase() : "";
+        List<Operation> liste = atelier.getOperations().stream()
+                .filter(op -> texte.isEmpty()
+                        || (op.getRefOperation() != null && op.getRefOperation().toLowerCase().contains(texte))
+                        || (op.getdOperation() != null && op.getdOperation().toLowerCase().contains(texte))
+                        || (op.getType() != null && op.getType().toLowerCase().contains(texte)))
+                .collect(Collectors.toList());
+        grid.setItems(liste);
+    }
+
+    private void viderFormulaire() {
+        champRef.clear();
+        champRef.setEnabled(true);
+        champDes.clear();
+        champType.clear();
+        champDuree.clear();
+        champEquipement.clear();
+        operationSelectionnee = null;
+    }
+
+    private void ajouterOperation() {
+        String ref = champRef.getValue().trim();
+        String des = champDes.getValue().trim();
+        String type = champType.getValue().trim();
+        Double dureeVal = champDuree.getValue();
+        Equipement eq = champEquipement.getValue();
+
+        if (ref.isEmpty() || des.isEmpty() || dureeVal == null) {
+            Notification.show("Veuillez renseigner la référence, la désignation et la durée.");
+            return;
+        }
+        try (Connection con = ConnectionPool.getConnection()) {
+            Operation op = new Operation(ref, des, type, eq, dureeVal.floatValue());
+            op.saveInDB(con);
+            atelier.getOperations().add(op);
+            rafraichir();
+            viderFormulaire();
+            Notification.show("Opération ajoutée.");
+        } catch (SQLException ex) {
+            Notification.show("Erreur BDD : " + ex.getMessage(), 5000, Notification.Position.MIDDLE);
+        }
+    }
+
+    private void modifierOperation() {
+        if (operationSelectionnee == null) {
+            Notification.show("Sélectionnez une opération à modifier.");
+            return;
+        }
+        String des = champDes.getValue().trim();
+        String type = champType.getValue().trim();
+        Double dureeVal = champDuree.getValue();
+        Equipement eq = champEquipement.getValue();
+
+        if (des.isEmpty() || dureeVal == null) {
+            Notification.show("Veuillez renseigner la désignation et la durée.");
+            return;
+        }
+        try (Connection con = ConnectionPool.getConnection()) {
+            operationSelectionnee.setdOperation(des);
+            operationSelectionnee.setType(type);
+            operationSelectionnee.setDureeOpreration(dureeVal.floatValue());
+            operationSelectionnee.setEquipement(eq);
+            operationSelectionnee.updateInDB(con);
+            rafraichir();
+            Notification.show("Opération modifiée.");
+        } catch (SQLException ex) {
+            Notification.show("Erreur BDD : " + ex.getMessage(), 5000, Notification.Position.MIDDLE);
+        }
+    }
+
+    private void confirmerSuppression() {
+        if (operationSelectionnee == null) {
+            Notification.show("Sélectionnez une opération à supprimer.");
+            return;
+        }
+        Dialog dialog = new Dialog();
+        dialog.setHeaderTitle("Supprimer « " + operationSelectionnee.getRefOperation() + " » ?");
+        Button confirmer = new Button("Oui, supprimer", e -> {
+            try (Connection con = ConnectionPool.getConnection()) {
+                operationSelectionnee.deleteInDB(con);
+                atelier.getOperations().remove(operationSelectionnee);
+                rafraichir();
+                viderFormulaire();
+                Notification.show("Opération supprimée.");
+            } catch (SQLException ex) {
+                Notification.show("Erreur BDD : " + ex.getMessage(), 5000, Notification.Position.MIDDLE);
+            }
+            dialog.close();
+        });
+        confirmer.addThemeVariants(ButtonVariant.LUMO_PRIMARY, ButtonVariant.LUMO_ERROR);
+        dialog.getFooter().add(new Button("Annuler", e -> dialog.close()), confirmer);
+        dialog.open();
+    }
+}

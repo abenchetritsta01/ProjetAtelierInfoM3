@@ -1,4 +1,8 @@
 package fr.insa.toto.webui;
+/**
+ *
+ * @author halla
+ */
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.applayout.AppLayout;
 import com.vaadin.flow.component.applayout.DrawerToggle;
@@ -7,8 +11,7 @@ import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.html.H1;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.icon.VaadinIcon;
-import com.vaadin.flow.component.notification.Notification;
-import com.vaadin.flow.component.orderedlayout.FlexComponent;
+import com.vaadin.flow.component.orderedlayout.FlexComponent.Alignment;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.router.Route;
@@ -20,108 +23,173 @@ import java.sql.SQLException;
 @Route("")
 public class VuePrincipale extends AppLayout {
 
-    private final VerticalLayout menuLateral = new VerticalLayout();
+    private final Atelier atelier;
+
+    // Toutes les vues de l'application
+    private final VueAccueil vueAccueil;
+    private final VueProduits vueProduits;
+    private final VueGammes vueGammes;
+    private final VueOperations vueOperations;
+    private final VueTypesOperations vueTypesOperations;
+    private final VueMachines vueMachines;
+    private final VuePostes vuePostes;
+    private final VueOperateurs vueOperateurs;
+    private final VueRequetes vueRequetes;
+
     private Button boutonActif = null;
 
-    private Atelier atelier;
-    private final VueMachines vueMachines;
-    private final VueOperateurs vueOperateurs;
-    private final VuePostes vuePostes;
-    private final VueProduitsGammes vueProduitsGammes;
-
     public VuePrincipale() {
-        // 1. Chargement ou création de l'atelier depuis la BDD MySQL
-        chargerAtelierDepuisBDD();
+        // 1. Chargement de l'atelier depuis MySQL
+        this.atelier = chargerAtelier();
 
-        // 2. Initialisation des 4 vues avec l'objet atelier
+        // 2. Instanciation des 9 vues
+        this.vueAccueil = new VueAccueil(atelier);
+        this.vueProduits = new VueProduits(atelier);
+        this.vueGammes = new VueGammes(atelier);
+        this.vueOperations = new VueOperations(atelier);
+        this.vueTypesOperations = new VueTypesOperations(atelier);
         this.vueMachines = new VueMachines(atelier);
-        this.vueOperateurs = new VueOperateurs(atelier);
         this.vuePostes = new VuePostes(atelier);
-        this.vueProduitsGammes = new VueProduitsGammes(atelier);
+        this.vueOperateurs = new VueOperateurs(atelier);
+        this.vueRequetes = new VueRequetes(atelier);
 
-        // 3. Barre du haut (Navbar)
-        DrawerToggle toggle = new DrawerToggle();
-        H1 titre = new H1("Atelier de Fabrication");
-        titre.getStyle()
-                .set("font-size", "1.25rem")
-                .set("margin", "0")
-                .set("color", "#4A4E69");
+        // 3. Interface principale
+        construireNavbar();
+        construireMenu();
 
-        Span badge = new Span("Connecté MySQL");
-        badge.getStyle()
-                .set("background-color", "#E2ECE9") // vert pastel
-                .set("color", "#2D6A4F")
-                .set("padding", "6px 14px")
-                .set("border-radius", "20px")
-                .set("font-size", "0.85rem")
-                .set("font-weight", "600");
-
-        HorizontalLayout navbar = new HorizontalLayout(toggle, titre, badge);
-        navbar.setWidthFull();
-        navbar.setDefaultVerticalComponentAlignment(FlexComponent.Alignment.CENTER);
-        navbar.expand(titre); // pousse le badge tout à droite
-        navbar.getStyle()
-                .set("padding", "8px 20px")
-                .set("background-color", "#FFFFFF")
-                .set("border-bottom", "1px solid #EAE4E9");
-
-        addToNavbar(navbar);
-
-        // 4. Menu latéral (Drawer)
-        menuLateral.setPadding(true);
-        menuLateral.setSpacing(true);
-        menuLateral.setWidthFull();
-        menuLateral.getStyle()
-                .set("background-color", "#FFF1F2") // fond pastel doux
-                .set("height", "100%");
-
-        Button btnProduits = creerBoutonMenu("Produits & Gammes", VaadinIcon.PACKAGE, vueProduitsGammes);
-        Button btnMachines = creerBoutonMenu("Machines", VaadinIcon.COGS, vueMachines);
-        Button btnPostes = creerBoutonMenu("Postes", VaadinIcon.GRID_SMALL, vuePostes);
-        Button btnOperateurs = creerBoutonMenu("Opérateurs", VaadinIcon.USERS, vueOperateurs);
-
-        menuLateral.add(btnProduits, btnMachines, btnPostes, btnOperateurs);
-        addToDrawer(menuLateral);
-
-        // 5. Vue affichée au démarrage
-        setContent(vueProduitsGammes);
-        activerBouton(btnProduits);
+        // 4. Vue affichée au démarrage
+        setContent(vueAccueil);
     }
 
-    private void chargerAtelierDepuisBDD() {
+   private Atelier chargerAtelier() {
         try (Connection con = ConnectionPool.getConnection()) {
             Atelier a = Atelier.findById(con, 1);
             if (a != null) {
-                this.atelier = a;
-            } else {
-                this.atelier = new Atelier("Atelier Principal", "INSA Strasbourg");
-                this.atelier.saveInDB(con);
+                return a;
             }
+            return new Atelier("Mon Atelier", "Adresse non renseignée");
         } catch (SQLException ex) {
-            Notification.show("Erreur BDD : " + ex.getMessage(), 5000, Notification.Position.MIDDLE);
-            this.atelier = new Atelier("Atelier (hors ligne)", "Local");
+            return new Atelier("Atelier (hors ligne)", "Connexion BDD impossible");
         }
     }
 
-    private Button creerBoutonMenu(String libelle, VaadinIcon icone, Component vueCible) {
-        Button btn = new Button(libelle, icone.create());
-        btn.setWidthFull();
+    private void construireNavbar() {
+        DrawerToggle toggle = new DrawerToggle();
+        toggle.getStyle().set("color", "#4A4E69");
+
+        H1 titre = new H1("Gestion d'Atelier");
+        titre.getStyle()
+                .set("font-size", "1.2rem")
+                .set("margin", "0")
+                .set("color", "#4A4E69")
+                .set("font-weight", "700");
+
+        Span badgeBdd = new Span();
+        try (Connection con = ConnectionPool.getConnection()) {
+            badgeBdd.setText("● MySQL connecté");
+            badgeBdd.getStyle()
+                    .set("background-color", "#D8F3DC")
+                    .set("color", "#2D6A4F");
+        } catch (SQLException ex) {
+            badgeBdd.setText("● BDD hors ligne");
+            badgeBdd.getStyle()
+                    .set("background-color", "#FAD2E1")
+                    .set("color", "#9D174D");
+        }
+        badgeBdd.getStyle()
+                .set("padding", "4px 12px")
+                .set("border-radius", "16px")
+                .set("font-size", "0.85rem")
+                .set("font-weight", "600")
+                .set("margin-left", "auto");
+
+        HorizontalLayout header = new HorizontalLayout(toggle, titre, badgeBdd);
+        header.setDefaultVerticalComponentAlignment(Alignment.CENTER);
+        header.setWidthFull();
+        header.getStyle()
+                .set("padding", "0 16px")
+                .set("background-color", "#FFFFFF")
+                .set("border-bottom", "1px solid #EAE4E9");
+
+        addToNavbar(header);
+    }
+
+    private void construireMenu() {
+        VerticalLayout menu = new VerticalLayout();
+        menu.setPadding(true);
+        menu.setSpacing(false);
+        menu.setSizeFull();
+        menu.getStyle()
+                .set("background-color", "#FFF1F2")
+                .set("gap", "6px");
+
+        Button btnAccueil = creerBoutonMenu("Accueil", VaadinIcon.HOME, () -> {
+            vueAccueil.rafraichir();
+            afficherVue(vueAccueil);
+        });
+        Button btnProduits = creerBoutonMenu("Produits", VaadinIcon.PACKAGE, () -> {
+            vueProduits.rafraichir();
+            afficherVue(vueProduits);
+        });
+        Button btnGammes = creerBoutonMenu("Gammes", VaadinIcon.LIST_OL, () -> {
+            vueGammes.rafraichir();
+            afficherVue(vueGammes);
+        });
+        Button btnOperations = creerBoutonMenu("Opérations", VaadinIcon.COG, () -> {
+            vueOperations.rafraichir();
+            afficherVue(vueOperations);
+        });
+        Button btnTypesOp = creerBoutonMenu("Types d'opérations", VaadinIcon.TAGS, () -> {
+            vueTypesOperations.rafraichir();
+            afficherVue(vueTypesOperations);
+        });
+        Button btnMachines = creerBoutonMenu("Machines", VaadinIcon.FACTORY, () -> {
+            vueMachines.rafraichir();
+            afficherVue(vueMachines);
+        });
+        Button btnPostes = creerBoutonMenu("Postes", VaadinIcon.GRID_SMALL, () -> {
+            vuePostes.rafraichir();
+            afficherVue(vuePostes);
+        });
+        Button btnOperateurs = creerBoutonMenu("Opérateurs", VaadinIcon.USERS, () -> {
+            vueOperateurs.rafraichir();
+            afficherVue(vueOperateurs);
+        });
+        Button btnRequetes = creerBoutonMenu("Requêtes", VaadinIcon.SEARCH, () -> {
+            vueRequetes.rafraichir();
+            afficherVue(vueRequetes);
+        });
+
+        menu.add(
+                btnAccueil,
+                btnProduits,
+                btnGammes,
+                btnOperations,
+                btnTypesOp,
+                btnMachines,
+                btnPostes,
+                btnOperateurs,
+                btnRequetes
+        );
+
+        activerBouton(btnAccueil);
+        addToDrawer(menu);
+    }
+
+    private Button creerBoutonMenu(String label, VaadinIcon icone, Runnable action) {
+        Button btn = new Button(label, icone.create());
         btn.addThemeVariants(ButtonVariant.LUMO_TERTIARY);
+        btn.setWidthFull();
         btn.getStyle()
                 .set("justify-content", "flex-start")
-                .set("border-radius", "12px")
-                .set("padding", "12px 16px")
+                .set("border-radius", "10px")
                 .set("color", "#4A4E69")
-                .set("font-weight", "500");
+                .set("font-weight", "500")
+                .set("padding", "10px 14px");
 
         btn.addClickListener(e -> {
-            setContent(vueCible);
             activerBouton(btn);
-            // Décommente si tes vues ont une méthode rafraichir() :
-            // if (vueCible == vueMachines) vueMachines.rafraichir();
-            // else if (vueCible == vueOperateurs) vueOperateurs.rafraichir();
-            // else if (vueCible == vuePostes) vuePostes.rafraichir();
-            // else if (vueCible == vueProduitsGammes) vueProduitsGammes.rafraichir();
+            action.run();
         });
         return btn;
     }
@@ -135,8 +203,12 @@ public class VuePrincipale extends AppLayout {
         }
         boutonActif = btn;
         boutonActif.getStyle()
-                .set("background-color", "#FDE2E4") // surbrillance pastel
-                .set("color", "#9D174D")
+                .set("background-color", "#A8DADC")
+                .set("color", "#1D3557")
                 .set("font-weight", "700");
+    }
+
+    private void afficherVue(Component vue) {
+        setContent(vue);
     }
 }
