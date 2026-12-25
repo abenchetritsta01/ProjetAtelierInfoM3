@@ -22,27 +22,30 @@ package fr.insa.toto.webui;
  *
  * @author halla
  */
-import com.vaadin.flow.component.button.Button;
-import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.H2;
 import com.vaadin.flow.component.html.H3;
 import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.html.Span;
-import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.orderedlayout.FlexLayout;
-import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import fr.insa.beuvron.utils.database.ConnectionPool;
 import fr.insa.toto.model.Atelier;
 import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 
 public class VueAccueil extends VerticalLayout {
 
     private final Atelier atelier;
-    private final Span statutBdd = new Span();
-    private final FlexLayout grilleCartes = new FlexLayout();
+
+    private final Span nbProduits = new Span("0");
+    private final Span nbGammes = new Span("0");
+    private final Span nbOperations = new Span("0");
+    private final Span nbMachines = new Span("0");
+    private final Span nbPostes = new Span("0");
+    private final Span nbOperateurs = new Span("0");
 
     public VueAccueil(Atelier atelier) {
         this.atelier = atelier;
@@ -50,108 +53,90 @@ public class VueAccueil extends VerticalLayout {
         setPadding(true);
         setSpacing(true);
 
-        H2 titre = new H2("Tableau de bord — " + (atelier != null ? atelier.getNom() : "Atelier"));
+        H2 titre = new H2("Tableau de bord — " + atelier.getNom());
         titre.getStyle().set("color", "#4A4E69").set("margin", "0");
 
-        Paragraph intro = new Paragraph(
+        Paragraph sousTitre = new Paragraph(
                 "Bienvenue dans l'application de gestion de l'atelier de fabrication. "
                 + "Utilisez le menu à gauche pour accéder à chaque entité."
         );
-        intro.getStyle().set("color", "#6C757D").set("margin-top", "4px");
+        sousTitre.getStyle().set("color", "#6C757D").set("margin", "0");
 
-        // Section Base de données
-        H3 titreBdd = new H3("Base de données MySQL");
-        titreBdd.getStyle().set("color", "#4A4E69").set("margin-bottom", "4px");
-
-        Button btnTester = new Button("Tester la connexion", VaadinIcon.REFRESH.create(), e -> testerConnexion());
-        btnTester.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
-        btnTester.getStyle().set("background-color", "#A8DADC").set("color", "#1D3557");
-
-        HorizontalLayout ligneBdd = new HorizontalLayout(btnTester, statutBdd);
-        ligneBdd.setDefaultVerticalComponentAlignment(Alignment.CENTER);
-        ligneBdd.getStyle()
-                .set("background-color", "#FFFFFF")
-                .set("padding", "14px 18px")
-                .set("border-radius", "12px")
-                .set("border", "1px solid #EAE4E9");
-
-        // Section Compteurs
         H3 titreContenu = new H3("Contenu de l'atelier");
-        titreContenu.getStyle().set("color", "#4A4E69").set("margin-bottom", "4px");
+        titreContenu.getStyle().set("color", "#4A4E69").set("margin-top", "16px").set("margin-bottom", "8px");
 
-        grilleCartes.setFlexWrap(FlexLayout.FlexWrap.WRAP);
-        grilleCartes.getStyle().set("gap", "16px").set("width", "100%");
+        FlexLayout cartes = new FlexLayout();
+        cartes.setFlexWrap(FlexLayout.FlexWrap.WRAP);
+        cartes.setWidthFull();
+        cartes.getStyle().set("gap", "16px");
 
-        add(titre, intro, titreBdd, ligneBdd, titreContenu, grilleCartes);
+        cartes.add(
+                creerCarte("Produits", nbProduits, "#FAD2E1", "#9D174D"),
+                creerCarte("Gammes", nbGammes, "#D8F3DC", "#2D6A4F"),
+                creerCarte("Opérations", nbOperations, "#FFE5D9", "#B45309"),
+                creerCarte("Machines", nbMachines, "#DDE5FF", "#1E3A8A"),
+                creerCarte("Postes", nbPostes, "#F5EFE6", "#4A4E69"),
+                creerCarte("Opérateurs", nbOperateurs, "#EDE7F6", "#4C1D95")
+        );
 
-        testerConnexion();
+        add(titre, sousTitre, titreContenu, cartes);
         rafraichir();
     }
 
-    private void testerConnexion() {
-        try (Connection con = ConnectionPool.getConnection()) {
-            String version = con.getMetaData().getDatabaseProductVersion();
-            statutBdd.setText("Connexion réussie (MySQL " + version + ")");
-            statutBdd.getStyle()
-                    .set("background-color", "#D8F3DC")
-                    .set("color", "#2D6A4F")
-                    .set("padding", "6px 14px")
-                    .set("border-radius", "16px")
-                    .set("font-weight", "600");
-        } catch (SQLException ex) {
-            statutBdd.setText("Erreur de connexion : " + ex.getMessage());
-            statutBdd.getStyle()
-                    .set("background-color", "#FAD2E1")
-                    .set("color", "#9D174D")
-                    .set("padding", "6px 14px")
-                    .set("border-radius", "16px")
-                    .set("font-weight", "600");
-        }
-    }
-
-    public void rafraichir() {
-        grilleCartes.removeAll();
-
-        int nbProduits = atelier.getProduits() != null ? atelier.getProduits().size() : 0;
-        int nbGammes = atelier.getGammes() != null ? atelier.getGammes().size() : 0;
-        int nbOperations = atelier.getOperations() != null ? atelier.getOperations().size() : 0;
-        int nbMachines = atelier.getMachines() != null ? atelier.getMachines().size() : 0;
-        int nbPostes = atelier.getPostes() != null ? atelier.getPostes().size() : 0;
-        int nbOperateurs = atelier.getOperateurs() != null ? atelier.getOperateurs().size() : 0;
-
-        grilleCartes.add(
-                creerCarte(nbProduits, "Produits", "#FDE2E4", "#9D174D"),
-                creerCarte(nbGammes, "Gammes", "#E2ECE9", "#2D6A4F"),
-                creerCarte(nbOperations, "Opérations", "#FFF1E6", "#B45309"),
-                creerCarte(nbMachines, "Machines", "#DFE7FD", "#1E3A8A"),
-                creerCarte(nbPostes, "Postes", "#F0EFEB", "#4A4E69"),
-                creerCarte(nbOperateurs, "Opérateurs", "#EAE4E9", "#6D28D9")
-        );
-    }
-
-    private Div creerCarte(int valeur, String label, String couleurFond, String couleurTexte) {
+    private Div creerCarte(String label, Span valeur, String bg, String couleur) {
         Div carte = new Div();
         carte.getStyle()
-                .set("background-color", couleurFond)
-                .set("border-radius", "14px")
-                .set("padding", "20px 26px")
-                .set("min-width", "150px")
-                .set("box-shadow", "0 2px 6px rgba(0,0,0,0.05)");
+                .set("background-color", bg)
+                .set("border-radius", "16px")
+                .set("padding", "20px 28px")
+                .set("min-width", "160px")
+                .set("box-shadow", "0 2px 6px rgba(0, 0, 0, 0.04)");
 
-        Span chiffre = new Span(String.valueOf(valeur));
-        chiffre.getStyle()
+        valeur.getStyle()
                 .set("display", "block")
                 .set("font-size", "2rem")
                 .set("font-weight", "700")
-                .set("color", couleurTexte);
+                .set("color", couleur)
+                .set("line-height", "1.1");
 
-        Span titre = new Span(label);
-        titre.getStyle()
+        Span texte = new Span(label);
+        texte.getStyle()
+                .set("display", "block")
                 .set("font-size", "0.95rem")
                 .set("color", "#4A4E69")
-                .set("font-weight", "500");
+                .set("margin-top", "4px");
 
-        carte.add(chiffre, titre);
+        carte.add(valeur, texte);
         return carte;
+    }
+
+    public void rafraichir() {
+        try (Connection con = ConnectionPool.getConnection()) {
+            nbProduits.setText(String.valueOf(compterTable(con, "Produit")));
+            nbGammes.setText(String.valueOf(compterTable(con, "Gamme")));
+            nbOperations.setText(String.valueOf(compterTable(con, "Operation")));
+            nbMachines.setText(String.valueOf(compterTable(con, "Machine")));
+            nbPostes.setText(String.valueOf(compterTable(con, "Poste")));
+            nbOperateurs.setText(String.valueOf(compterTable(con, "Operateur")));
+        } catch (SQLException ex) {
+            nbProduits.setText("-");
+            nbGammes.setText("-");
+            nbOperations.setText("-");
+            nbMachines.setText("-");
+            nbPostes.setText("-");
+            nbOperateurs.setText("-");
+        }
+    }
+
+    private int compterTable(Connection con, String nomTable) {
+        try (PreparedStatement pst = con.prepareStatement("SELECT COUNT(*) FROM " + nomTable);
+             ResultSet rs = pst.executeQuery()) {
+            if (rs.next()) {
+                return rs.getInt(1);
+            }
+        } catch (SQLException ex) {
+            return 0;
+        }
+        return 0;
     }
 }

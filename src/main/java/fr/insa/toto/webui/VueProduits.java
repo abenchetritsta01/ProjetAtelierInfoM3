@@ -36,7 +36,10 @@ import fr.insa.beuvron.utils.database.ConnectionPool;
 import fr.insa.toto.model.Atelier;
 import fr.insa.toto.model.Produit;
 import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -112,25 +115,35 @@ public class VueProduits extends VerticalLayout {
 
     public void rafraichir() {
         String texte = filtre.getValue() != null ? filtre.getValue().trim().toLowerCase() : "";
-        List<Produit> liste = atelier.getProduits().stream()
+        List<Produit> liste = new ArrayList<>();
+        try (Connection con = ConnectionPool.getConnection();
+             PreparedStatement pst = con.prepareStatement("SELECT CodeProduit, dProduit FROM Produit ORDER BY CodeProduit");
+             ResultSet rs = pst.executeQuery()) {
+            while (rs.next()) {
+                liste.add(new Produit(
+                        rs.getString("CodeProduit"),
+                        rs.getString("dProduit")
+                ));
+            }
+        } catch (SQLException ex) {
+            Notification.show("Erreur BDD : " + ex.getMessage(), 5000, Notification.Position.MIDDLE);
+        }
+        List<Produit> filtres = liste.stream()
                 .filter(p -> texte.isEmpty()
                         || (p.getDproduit() != null && p.getDproduit().toLowerCase().contains(texte))
                         || (p.getCodeProduit() != null && p.getCodeProduit().toLowerCase().contains(texte)))
                 .collect(Collectors.toList());
-        grid.setItems(liste);
-    }
-
-    private void ajouterProduit() {
+        grid.setItems(filtres);
+    }private void ajouterProduit() {
         String code = champCode.getValue().trim();
         String des = champDesignation.getValue().trim();
-        if (des.isEmpty()) {
-            Notification.show("Veuillez saisir une désignation.");
+        if (code.isEmpty() || des.isEmpty()) {
+            Notification.show("Veuillez saisir un code et une désignation.");
             return;
         }
         try (Connection con = ConnectionPool.getConnection()) {
-            Produit p = new Produit(code, des); // <-- si rouge, inverse (des, code) ou enlève code
+            Produit p = new Produit(code, des);
             p.saveInDB(con);
-            atelier.getProduits().add(p);
             rafraichir();
             champCode.clear();
             champDesignation.clear();
@@ -172,7 +185,6 @@ public class VueProduits extends VerticalLayout {
         Button confirmer = new Button("Oui, supprimer", e -> {
             try (Connection con = ConnectionPool.getConnection()) {
                 produitSelectionne.deleteInDB(con);
-                atelier.getProduits().remove(produitSelectionne);
                 rafraichir();
                 champCode.clear();
                 champDesignation.clear();
