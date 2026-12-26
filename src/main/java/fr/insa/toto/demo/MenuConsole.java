@@ -26,6 +26,8 @@ import fr.insa.beuvron.utils.ConsoleFdB;
 import fr.insa.toto.fiabilite.EvenementMachine;
 import fr.insa.toto.fiabilite.ResultatFiabilite;
 import fr.insa.toto.model.Atelier;
+import fr.insa.toto.model.Utilisateur;
+import fr.insa.toto.model.StatistiquesAtelier;
 import fr.insa.toto.model.EtatMachine;
 import fr.insa.toto.model.EtatOperateur;
 import fr.insa.toto.model.Gamme;
@@ -51,15 +53,72 @@ import java.util.Locale;
  */
 public class MenuConsole {
 
-    private Atelier atelier = new Atelier("Atelier de démonstration", "1 rue de l'Industrie, Strasbourg");
+    private final Utilisateur utilisateur;
+    private Atelier atelier;
+
+    private MenuConsole(Utilisateur utilisateur) {
+        this.utilisateur = utilisateur;
+        atelier = utilisateur.peutModifier()
+                ? new Atelier("Mon atelier", "Adresse à compléter") : AtelierDemo.creer();
+    }
 
     public static void main(String[] args) {
-        new MenuConsole().menuPrincipal();
+        new MenuConsole(connexion()).menuPrincipal();
+    }
+
+    private static Utilisateur connexion() {
+        int choix = ConsoleFdB.entreeEntier("1) Consultation de la démo  2) Administration :");
+        if (choix == 2) {
+            String attendu = System.getenv("ATELIER_ADMIN_PASSWORD");
+            if (attendu == null || attendu.isBlank()) {
+                ConsoleFdB.println("Administration désactivée. Définir ATELIER_ADMIN_PASSWORD avant le lancement.");
+            } else if (motDePasseValide(attendu)) {
+                return new Utilisateur("admin", "Administration", "", Utilisateur.Profil.ADMINISTRATEUR);
+            } else {
+                ConsoleFdB.println("Accès refusé. Passage en consultation.");
+            }
+        }
+        return new Utilisateur("visiteur", "Visiteur", "", Utilisateur.Profil.STANDARD);
+    }
+
+    private static boolean motDePasseValide(String attendu) {
+        char[] saisie;
+        if (System.console() != null) {
+            saisie = System.console().readPassword("Mot de passe : ");
+        } else if (!java.awt.GraphicsEnvironment.isHeadless()) {
+            // NetBeans ne fournit pas toujours une console système.
+            javax.swing.JPasswordField champ = new javax.swing.JPasswordField(20);
+            int choix = javax.swing.JOptionPane.showConfirmDialog(null, champ,
+                    "Mot de passe administrateur", javax.swing.JOptionPane.OK_CANCEL_OPTION);
+            if (choix != javax.swing.JOptionPane.OK_OPTION) return false;
+            saisie = champ.getPassword();
+        } else {
+            ConsoleFdB.println("Ouvrir un terminal interactif pour accéder à l'administration.");
+            return false;
+        }
+        if (saisie == null) return false;
+        try {
+            return attendu.contentEquals(java.nio.CharBuffer.wrap(saisie));
+        } finally {
+            java.util.Arrays.fill(saisie, ' ');
+        }
+    }
+
+    // Toutes les rubriques de gestion ont le même choix 1 (lecture) et 0 (retour).
+    private int choixGestion(String options) {
+        ConsoleFdB.println(utilisateur.peutModifier() ? options : "1) Lister  0) Retour");
+        int choix = ConsoleFdB.entreeEntier("Votre choix :");
+        if (!utilisateur.peutModifier() && choix != 0 && choix != 1) {
+            ConsoleFdB.println("Consultation uniquement.");
+            return 0;
+        }
+        return choix;
     }
 
     // ============================== MENU PRINCIPAL ==============================
 
     private void menuPrincipal() {
+        ConsoleFdB.println("Profil : " + utilisateur.profil());
         boolean continuer = true;
         while (continuer) {
             ConsoleFdB.println("");
@@ -72,8 +131,9 @@ public class MenuConsole {
             ConsoleFdB.println("5) Opérations");
             ConsoleFdB.println("6) Gammes");
             ConsoleFdB.println("7) Recherches");
-            ConsoleFdB.println("8) Charger l'atelier de démonstration (remplace le contenu actuel)");
+            if (utilisateur.peutModifier()) ConsoleFdB.println("8) Charger l'atelier de démonstration (remplace le contenu actuel)");
             ConsoleFdB.println("9) Fiabilité et pannes");
+            ConsoleFdB.println("10) Statistiques de l’atelier");
             ConsoleFdB.println("0) Quitter");
             int choix = ConsoleFdB.entreeEntier("Votre choix :");
             switch (choix) {
@@ -85,15 +145,31 @@ public class MenuConsole {
                 case 6: menuGammes(); break;
                 case 7: menuRecherches(); break;
                 case 8:
+                    if (!utilisateur.peutModifier()) {
+                        ConsoleFdB.println("Consultation uniquement.");
+                        break;
+                    }
                     atelier = AtelierDemo.creer();
                     ConsoleFdB.println("Atelier de démonstration chargé.");
                     break;
                 case 9: menuFiabilite(); break;
+                case 10: afficherStatistiques(); break;
                 case 0: continuer = false; break;
                 default: ConsoleFdB.println("Choix inconnu.");
             }
         }
         ConsoleFdB.println("Au revoir.");
+    }
+
+    private void afficherStatistiques() {
+        StatistiquesAtelier stats = StatistiquesAtelier.calculer(atelier.getMachines(), atelier.getOperateurs());
+        ConsoleFdB.println("=== Statistiques de l’atelier ===");
+        ConsoleFdB.println("Machines disponibles : " + stats.disponibles() + " | Occupées : " + stats.occupees());
+        ConsoleFdB.println("En panne : " + stats.enPanne() + " | En maintenance : " + stats.enMaintenance());
+        ConsoleFdB.println(atelier.getNombreMachines() == 0 ? "Aucune machine enregistrée."
+                : String.format(Locale.FRANCE, "Machines opérationnelles : %.1f %%", stats.tauxOperationnel()));
+        ConsoleFdB.println("Opérateurs disponibles : " + stats.operateursDisponibles()
+                + " sur " + atelier.getNombreOperateurs());
     }
 
     // ============================== MACHINES ==============================
@@ -102,8 +178,7 @@ public class MenuConsole {
         while (true) {
             ConsoleFdB.println("");
             ConsoleFdB.println("--- MACHINES ---");
-            ConsoleFdB.println("1) Lister  2) Ajouter  3) Modifier  4) Changer l'état  5) Supprimer  0) Retour");
-            int choix = ConsoleFdB.entreeEntier("Votre choix :");
+            int choix = choixGestion("1) Lister  2) Ajouter  3) Modifier  4) Changer l'état  5) Supprimer  0) Retour");
             if (choix == 0) {
                 return;
             }
@@ -111,12 +186,7 @@ public class MenuConsole {
             try {
                 switch (choix) {
                     case 1:
-                        for (Machine m : atelier.getMachines()) {
-                            ConsoleFdB.println("  " + decrire(m));
-                        }
-                        if (atelier.getMachines().isEmpty()) {
-                            ConsoleFdB.println("  (aucune machine)");
-                        }
+                        afficherMachines(atelier.getMachines(), "Aucune machine.");
                         break;
                     case 2:
                         String ref = ConsoleFdB.entreeString("Référence :");
@@ -168,9 +238,8 @@ public class MenuConsole {
         while (true) {
             ConsoleFdB.println("");
             ConsoleFdB.println("--- POSTES ---");
-            ConsoleFdB.println("1) Lister  2) Créer  3) Modifier la désignation  4) Ajouter une machine"
+            int choix = choixGestion("1) Lister  2) Créer  3) Modifier la désignation  4) Ajouter une machine"
                     + "  5) Retirer une machine  6) Supprimer  0) Retour");
-            int choix = ConsoleFdB.entreeEntier("Votre choix :");
             if (choix == 0) {
                 return;
             }
@@ -225,8 +294,7 @@ public class MenuConsole {
         while (true) {
             ConsoleFdB.println("");
             ConsoleFdB.println("--- PRODUITS ---");
-            ConsoleFdB.println("1) Lister  2) Ajouter  3) Modifier  4) Supprimer  0) Retour");
-            int choix = ConsoleFdB.entreeEntier("Votre choix :");
+            int choix = choixGestion("1) Lister  2) Ajouter  3) Modifier  4) Supprimer  0) Retour");
             if (choix == 0) {
                 return;
             }
@@ -270,9 +338,8 @@ public class MenuConsole {
         while (true) {
             ConsoleFdB.println("");
             ConsoleFdB.println("--- OPÉRATEURS ---");
-            ConsoleFdB.println("1) Lister  2) Ajouter  3) Modifier  4) Changer l'état  5) Ajouter une compétence"
+            int choix = choixGestion("1) Lister  2) Ajouter  3) Modifier  4) Changer l'état  5) Ajouter une compétence"
                     + "  6) Retirer une compétence  7) Supprimer  0) Retour");
-            int choix = ConsoleFdB.entreeEntier("Votre choix :");
             if (choix == 0) {
                 return;
             }
@@ -335,8 +402,7 @@ public class MenuConsole {
         while (true) {
             ConsoleFdB.println("");
             ConsoleFdB.println("--- OPÉRATIONS ---");
-            ConsoleFdB.println("1) Lister  2) Créer  3) Modifier  4) Supprimer  0) Retour");
-            int choix = ConsoleFdB.entreeEntier("Votre choix :");
+            int choix = choixGestion("1) Lister  2) Créer  3) Modifier  4) Supprimer  0) Retour");
             if (choix == 0) {
                 return;
             }
@@ -387,9 +453,8 @@ public class MenuConsole {
         while (true) {
             ConsoleFdB.println("");
             ConsoleFdB.println("--- GAMMES ---");
-            ConsoleFdB.println("1) Lister (avec coût et durée)  2) Créer  3) Changer le produit"
+            int choix = choixGestion("1) Lister (avec coût et durée)  2) Créer  3) Changer le produit"
                     + "  4) Ajouter une opération  5) Retirer une opération  6) Supprimer  0) Retour");
-            int choix = ConsoleFdB.entreeEntier("Votre choix :");
             if (choix == 0) {
                 return;
             }
@@ -446,7 +511,9 @@ public class MenuConsole {
             ConsoleFdB.println("--- RECHERCHES ---");
             ConsoleFdB.println("1) Machines disponibles pour une opération  2) Opérateurs pour une machine");
             ConsoleFdB.println("3) Produits par texte  4) Produits par coût de gamme maximum"
-                    + "  5) Produits par durée de gamme maximum  0) Retour");
+                    + "  5) Produits par durée de gamme maximum");
+            ConsoleFdB.println("6) Gamme la moins chère  7) Gamme la plus rapide");
+            ConsoleFdB.println("8) Machines de remplacement  9) Machines critiques  0) Retour");
             int choix = ConsoleFdB.entreeEntier("Votre choix :");
             if (choix == 0) {
                 return;
@@ -459,18 +526,10 @@ public class MenuConsole {
                             throw new IllegalArgumentException("Opération introuvable.");
                         }
                         List<Machine> machines = Recherches.machinesDisponibles(op, atelier.getMachines());
-                        if (machines.isEmpty()) {
-                            ConsoleFdB.println("  Aucune machine disponible pour cette opération (type « " + op.getType() + " »).");
-                        }
-                        for (Machine m : machines) {
-                            ConsoleFdB.println("  " + decrire(m));
-                        }
+                        afficherMachines(machines, "Aucune machine disponible pour le type " + op.getType());
                         break;
                     case 2:
-                        Machine machine = atelier.trouverMachine(ConsoleFdB.entreeString("Référence de la machine :"));
-                        if (machine == null) {
-                            throw new IllegalArgumentException("Machine introuvable.");
-                        }
+                        Machine machine = lireMachine();
                         boolean seulementDispos = ConsoleFdB.entreeBooleanON("Seulement les opérateurs disponibles ? (O/N)");
                         List<Operateur> operateurs = Recherches.operateursPour(machine, atelier.getOperateurs(), seulementDispos);
                         if (operateurs.isEmpty()) {
@@ -492,6 +551,24 @@ public class MenuConsole {
                         afficherProduits(Recherches.produitsParDureeMax(atelier.getGammes(),
                                 (float) ConsoleFdB.entreeDouble("Durée maximum de la gamme (heures) :")));
                         break;
+                    case 6:
+                    case 7:
+                        Produit produit = atelier.trouverProduit(ConsoleFdB.entreeString("Code produit :"));
+                        if (produit == null) throw new IllegalArgumentException("Produit introuvable.");
+                        Gamme meilleure = choix == 6
+                                ? Recherches.gammeMoinsChere(produit, atelier.getGammes())
+                                : Recherches.gammePlusRapide(produit, atelier.getGammes());
+                        ConsoleFdB.println(meilleure == null ? "Aucune gamme pour ce produit." : decrire(meilleure));
+                        break;
+                    case 8:
+                        Machine source = lireMachine();
+                        afficherMachines(Recherches.machinesRemplacement(source, atelier.getMachines()),
+                                "Aucune autre machine disponible du même type.");
+                        break;
+                    case 9:
+                        afficherMachines(Recherches.machinesCritiques(atelier.getMachines(), atelier.getOperations()),
+                                "Aucune machine critique.");
+                        break;
                     default:
                         ConsoleFdB.println("Choix inconnu.");
                 }
@@ -507,7 +584,8 @@ public class MenuConsole {
         while (true) {
             ConsoleFdB.println("");
             ConsoleFdB.println("--- FIABILITÉ ET PANNES ---");
-            ConsoleFdB.println("1) Voir le journal des pannes  2) Changer l'état d'une machine à une date donnée");
+            ConsoleFdB.println("1) Voir le journal des pannes");
+            if (utilisateur.peutModifier()) ConsoleFdB.println("2) Changer l'état à une date donnée");
             ConsoleFdB.println("3) Fiabilité d'un mois  4) Fiabilité d'une année  5) Fiabilité entre deux dates  0) Retour");
             int choix = ConsoleFdB.entreeEntier("Votre choix :");
             if (choix == 0) {
@@ -524,6 +602,10 @@ public class MenuConsole {
                         }
                         break;
                     case 2:
+                        if (!utilisateur.peutModifier()) {
+                            ConsoleFdB.println("Consultation uniquement.");
+                            break;
+                        }
                         String ref = ConsoleFdB.entreeString("Référence de la machine :");
                         EtatMachine etat = lireChoix("Nouvel état :", EtatMachine.values());
                         LocalDateTime quand = lireDateHeure("Date et heure");
@@ -627,6 +709,17 @@ public class MenuConsole {
         return e.getDateHeure().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")) + "  " + e.getRefMachine()
                 + "  " + type + " opérateur " + (e.getRefOperateur() == null ? "-" : e.getRefOperateur())
                 + ", cause : " + e.getCause();
+    }
+
+    private Machine lireMachine() {
+        Machine m = atelier.trouverMachine(ConsoleFdB.entreeString("Référence de la machine :"));
+        if (m == null) throw new IllegalArgumentException("Machine introuvable.");
+        return m;
+    }
+
+    private void afficherMachines(List<Machine> machines, String messageVide) {
+        if (machines.isEmpty()) ConsoleFdB.println(messageVide);
+        for (Machine m : machines) ConsoleFdB.println("  " + decrire(m));
     }
 
     private void afficherProduits(List<Produit> produits) {

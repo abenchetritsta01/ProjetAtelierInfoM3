@@ -22,15 +22,59 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
-// Les recherches demandées par la consigne. Chaque méthode reçoit les listes à parcourir
-// (plus tard, ces listes viendront de la base de données).
+import java.util.Comparator;
+import java.util.function.ToDoubleFunction;
+
 public class Recherches {
+
+    // En cas d'égalité, garder la première gamme. Aucune gamme admissible donne null.
+    public static Gamme gammeMoinsChere(Produit produit, List<Gamme> gammes) {
+        return meilleureGamme(produit, gammes, Gamme::coutGamme);
+    }
+
+    public static Gamme gammePlusRapide(Produit produit, List<Gamme> gammes) {
+        return meilleureGamme(produit, gammes, Gamme::dureeGamme);
+    }
+
+    private static Gamme meilleureGamme(Produit produit, List<Gamme> gammes,
+                                         ToDoubleFunction<Gamme> critere) {
+        return gammes.stream()
+                .filter(g -> g.getProduit() != null && !g.getListeOperations().isEmpty())
+                .filter(g -> produit.getCodeProduit().equalsIgnoreCase(g.getProduit().getCodeProduit()))
+                .min(Comparator.comparingDouble(critere)).orElse(null);
+    }
+
+    // Une autre machine libre du même type, même si les objets viennent de lectures SQL distinctes.
+    public static List<Machine> machinesRemplacement(Machine source, List<Machine> machines) {
+        List<Machine> resultat = disponiblesDuType(source.getType(), machines);
+        resultat.removeIf(m -> m.getRefMachine().equalsIgnoreCase(source.getRefMachine()));
+        return resultat;
+    }
+
+    // Criticité structurelle : un seul exemplaire d'un type utilisé par une opération.
+    // Les machines occupées ou arrêtées comptent aussi dans le parc.
+    public static List<Machine> machinesCritiques(List<Machine> machines, List<Operation> operations) {
+        List<Machine> resultat = new ArrayList<>();
+        for (Machine m : machines) {
+            String type = m.getType();
+            if (type == null || type.isBlank()) continue;
+            boolean utilise = operations.stream().anyMatch(op -> type.equalsIgnoreCase(op.getType()));
+            if (utilise && machines.stream().filter(x -> type.equalsIgnoreCase(x.getType())).count() == 1) {
+                resultat.add(m);
+            }
+        }
+        return resultat;
+    }
 
     // Machines disponibles pour une opération : même type que l'opération, et état DISPONIBLE
     public static List<Machine> machinesDisponibles(Operation operation, List<Machine> machines) {
+        return disponiblesDuType(operation.getType(), machines);
+    }
+
+    private static List<Machine> disponiblesDuType(String type, List<Machine> machines) {
         List<Machine> resultat = new ArrayList<>();
         for (Machine m : machines) {
-            boolean memeType = m.getType() != null && m.getType().equalsIgnoreCase(operation.getType());
+            boolean memeType = m.getType() != null && m.getType().equalsIgnoreCase(type);
             if (memeType && m.getEtat() == EtatMachine.DISPONIBLE) {
                 resultat.add(m);
             }

@@ -75,6 +75,10 @@ public class AtelierDemo {
         a.creerGamme("Gamme_1", "Prod_1", Arrays.asList("Op_1", "Op_2"));
         a.creerGamme("Gamme_2", "Prod_2", Arrays.asList("Op_3", "Op_4"));
 
+        // Même produit, avec une seule scie : moins cher mais plus lent.
+        a.creerOperation("Op_5", "Découpe sur scie seule", "Découpe", "Mach_1", 1.75f);
+        a.creerGamme("Gamme_3", "Prod_1", Arrays.asList("Op_5", "Op_2"));
+
         // Opérateurs (noms inventés)
         a.ajouterOperateur(new Operateur("OP102", "Martin", "Léa", EtatOperateur.DISPONIBLE));
         a.ajouterCompetence("OP102", "Mach_1");
