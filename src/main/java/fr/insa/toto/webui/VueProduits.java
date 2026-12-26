@@ -141,6 +141,10 @@ public class VueProduits extends VerticalLayout {
         }
         try (Connection con = ConnectionPool.getConnection()) {
             Produit p = new Produit(code, des);
+            if (Produit.findByRef(con, code) != null) {
+                Notification.show("Ce code produit existe déjà.");
+                return;
+            }
             p.saveInDB(con);
             rafraichir();
             champCode.clear();
@@ -163,6 +167,10 @@ public class VueProduits extends VerticalLayout {
             return;
         }
         try (Connection con = ConnectionPool.getConnection()) {
+            if (!code.equals(produitSelectionne.getCodeProduit())) {
+                Notification.show("Conservez le code du produit sélectionné.");
+                return;
+            }
             produitSelectionne.setCodeProduit(code);
             produitSelectionne.setDproduit(des);
             produitSelectionne.updateInDB(con);

@@ -82,9 +82,40 @@ public class VueMachines extends VerticalLayout {
         rafraichir();
     }
 
+    private void verifierMachine(float cout) {
+        if (tfRef.getValue().isBlank() || tfDesignation.getValue().isBlank()
+                || tfType.getValue().isBlank() || cbEtat.getValue() == null) {
+            throw new IllegalArgumentException("Référence, désignation, type et état obligatoires.");
+        }
+        if (!Float.isFinite(cout) || cout < 0) {
+            throw new IllegalArgumentException("Le coût horaire doit être positif ou nul.");
+        }
+    }
+
+    // Vérifier les opérations de la machine et celles des postes qui en dépendent.
+    private void verifierChangementType(Connection con, String ref, String type) throws SQLException {
+        String sql = "SELECT o.RefOperation, o.Type FROM Operation o "
+                + "LEFT JOIN Poste_Machine pm ON pm.RefPoste = o.RefEquipement AND pm.RefMachine = ? "
+                + "WHERE o.RefEquipement = ? OR (pm.RefPoste IS NOT NULL AND NOT EXISTS ("
+                + "SELECT 1 FROM Poste_Machine autre JOIN Machine m ON m.RefEquipement = autre.RefMachine "
+                + "WHERE autre.RefPoste = pm.RefPoste AND autre.RefMachine <> ? "
+                + "AND LOWER(TRIM(m.Type)) = LOWER(TRIM(o.Type))))";
+        try (PreparedStatement ps = con.prepareStatement(sql)) {
+            for (int i = 1; i <= 3; i++) ps.setString(i, ref);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    if (!type.equalsIgnoreCase(rs.getString("Type"))) {
+                        throw new IllegalArgumentException("Type incompatible avec l'opération " + rs.getString("RefOperation"));
+                    }
+                }
+            }
+        }
+    }
+
     private void ajouterMachine() {
         try {
             float cout = nfCout.getValue() != null ? nfCout.getValue().floatValue() : -1f;
+            verifierMachine(cout);
             float x = nfX.getValue() != null ? nfX.getValue().floatValue() : 0f;
             float y = nfY.getValue() != null ? nfY.getValue().floatValue() : 0f;
 
@@ -116,17 +147,20 @@ public class VueMachines extends VerticalLayout {
                 return;
             }
             float cout = nfCout.getValue() != null ? nfCout.getValue().floatValue() : -1f;
+            verifierMachine(cout);
             float x = nfX.getValue() != null ? nfX.getValue().floatValue() : 0f;
             float y = nfY.getValue() != null ? nfY.getValue().floatValue() : 0f;
 
-            m.setdMachine(tfDesignation.getValue().trim());
-            m.setType(tfType.getValue().trim());
-            m.setCout(cout);
-            m.setX(x);
-            m.setY(y);
-            m.setEtat(cbEtat.getValue());
-
             try (Connection con = ConnectionPool.getConnection()) {
+                if (!tfType.getValue().trim().equalsIgnoreCase(m.getType())) {
+                    verifierChangementType(con, m.getRefMachine(), tfType.getValue().trim());
+                }
+                m.setdMachine(tfDesignation.getValue().trim());
+                m.setType(tfType.getValue().trim());
+                m.setCout(cout);
+                m.setX(x);
+                m.setY(y);
+                m.setEtat(cbEtat.getValue());
                 m.updateInDB(con);
             }
 

@@ -38,6 +38,7 @@ import com.vaadin.flow.component.tabs.Tabs;
 import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.data.value.ValueChangeMode;
 import fr.insa.beuvron.utils.database.ConnectionPool;
+import fr.insa.toto.recherches.Recherches;
 import fr.insa.toto.model.Atelier;
 import fr.insa.toto.model.EtatMachine;
 import fr.insa.toto.model.Gamme;
@@ -325,18 +326,13 @@ public class VueRequetes extends VerticalLayout {
         grid.addColumn(Machine::getRefEquipement).setHeader("Réf. Machine").setSortable(true);
         grid.addColumn(Machine::getdEquipement).setHeader("Désignation").setSortable(true);
 
-        List<Machine> toutesMachines = chargerMachines();
-
         comboOp.addValueChangeListener(e -> {
             Operation op = e.getValue();
             if (op == null) {
                 grid.setItems();
                 return;
             }
-            List<Machine> dispos = toutesMachines.stream()
-                    .filter(m -> op.getEquipement() == null
-                            || m.getRefEquipement().equals(op.getEquipement().getRefEquipement()))
-                    .collect(Collectors.toList());
+            List<Machine> dispos = Recherches.machinesDisponibles(op, chargerMachines());
             grid.setItems(dispos);
         });
 

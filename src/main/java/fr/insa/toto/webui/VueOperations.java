@@ -192,6 +192,22 @@ public class VueOperations extends VerticalLayout {
         operationSelectionnee = null;
     }
 
+    private boolean operationValide(String type, Double duree, Equipement eq) {
+        if (type.isBlank() || eq == null) {
+            Notification.show("Renseignez le type et choisissez un équipement.");
+            return false;
+        }
+        if (duree == null || !Float.isFinite(duree.floatValue()) || duree.floatValue() <= 0) {
+            Notification.show("La durée doit être strictement positive.");
+            return false;
+        }
+        boolean compatible = eq instanceof Machine machine && type.equalsIgnoreCase(machine.getType())
+                || eq instanceof Poste poste && poste.getListeMachines().stream()
+                        .anyMatch(m -> type.equalsIgnoreCase(m.getType()));
+        if (!compatible) Notification.show("Cet équipement ne réalise pas ce type d'opération.");
+        return compatible;
+    }
+
     private void ajouterOperation() {
         String ref = champRef.getValue().trim();
         String des = champDes.getValue().trim();
@@ -203,6 +219,7 @@ public class VueOperations extends VerticalLayout {
             Notification.show("Veuillez renseigner la référence, la désignation et la durée.");
             return;
         }
+        if (!operationValide(type, dureeVal, eq)) return;
         try (Connection con = ConnectionPool.getConnection()) {
             Operation op = new Operation(ref, des, type, eq, dureeVal.floatValue());
             op.saveInDB(con);
@@ -228,6 +245,7 @@ public class VueOperations extends VerticalLayout {
             Notification.show("Veuillez renseigner la désignation et la durée.");
             return;
         }
+        if (!operationValide(type, dureeVal, eq)) return;
         try (Connection con = ConnectionPool.getConnection()) {
             operationSelectionnee.setdOperation(des);
             operationSelectionnee.setType(type);

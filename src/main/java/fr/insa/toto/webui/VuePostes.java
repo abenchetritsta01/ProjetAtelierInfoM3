@@ -105,6 +105,9 @@ public class VuePostes extends VerticalLayout {
             return;
         }
         try {
+            if (mscMachines.getValue().isEmpty()) {
+                throw new IllegalArgumentException("Sélectionnez au moins une machine.");
+            }
             Poste p = new Poste(ref, des);
             for (Machine m : mscMachines.getValue()) {
                 p.ajouterMachine(m);
@@ -122,6 +125,10 @@ public class VuePostes extends VerticalLayout {
     }
 
     private void modifierPoste() {
+        if (grid.asSingleSelect().getValue() == null) {
+            Notification.show("Sélectionnez un poste à modifier.");
+            return;
+        }
         String ref = tfRef.getValue().trim();
         String des = tfDesignation.getValue().trim();
         if (ref.isEmpty() || des.isEmpty()) {
@@ -129,11 +136,27 @@ public class VuePostes extends VerticalLayout {
             return;
         }
         try {
+            if (mscMachines.getValue().isEmpty()) {
+                throw new IllegalArgumentException("Sélectionnez au moins une machine.");
+            }
             Poste p = new Poste(ref, des);
             for (Machine m : mscMachines.getValue()) {
                 p.ajouterMachine(m);
             }
             try (Connection con = ConnectionPool.getConnection()) {
+                try (PreparedStatement ps = con.prepareStatement(
+                        "SELECT RefOperation, Type FROM Operation WHERE RefEquipement = ?")) {
+                    ps.setString(1, ref);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        while (rs.next()) {
+                            String type = rs.getString("Type");
+                            if (p.getListeMachines().stream().noneMatch(m -> m.getType().equalsIgnoreCase(type))) {
+                                throw new IllegalArgumentException("Gardez une machine de type " + type
+                                        + " pour l'opération " + rs.getString("RefOperation"));
+                            }
+                        }
+                    }
+                }
                 p.updateInDB(con);
             }
 

@@ -108,6 +108,10 @@ public class VueOperateurs extends VerticalLayout {
 
     private void ajouterOperateur() {
         try {
+            if (tfCode.getValue().isBlank() || tfNom.getValue().isBlank()
+                    || tfPrenom.getValue().isBlank() || cbEtat.getValue() == null) {
+                throw new IllegalArgumentException("Code, nom, prénom et état obligatoires.");
+            }
             Operateur o = new Operateur(
                     tfCode.getValue(),
                     tfNom.getValue(),
@@ -130,7 +134,15 @@ public class VueOperateurs extends VerticalLayout {
     }
 
     private void modifierOperateur() {
+        if (grid.asSingleSelect().getValue() == null) {
+            Notification.show("Sélectionnez un opérateur à modifier.");
+            return;
+        }
         try {
+            if (tfCode.getValue().isBlank() || tfNom.getValue().isBlank()
+                    || tfPrenom.getValue().isBlank() || cbEtat.getValue() == null) {
+                throw new IllegalArgumentException("Code, nom, prénom et état obligatoires.");
+            }
             Operateur o = new Operateur(
                     tfCode.getValue(),
                     tfNom.getValue(),

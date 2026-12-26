@@ -214,6 +214,10 @@ public class VueGammes extends VerticalLayout {
             return;
         }
         try (Connection con = ConnectionPool.getConnection()) {
+            if (mscOperations.getValue().isEmpty()) {
+                Notification.show("Sélectionnez au moins une opération.");
+                return;
+            }
             Gamme g = new Gamme(ref);
             g.setProduit(p);
             for (Operation op : mscOperations.getValue()) {
@@ -239,6 +243,10 @@ public class VueGammes extends VerticalLayout {
             return;
         }
         try (Connection con = ConnectionPool.getConnection()) {
+            if (mscOperations.getValue().isEmpty()) {
+                Notification.show("Sélectionnez au moins une opération.");
+                return;
+            }
             gammeSelectionnee.setProduit(p);
             gammeSelectionnee.getListeOperations().clear();
             gammeSelectionnee.getListeEquipements().clear();
