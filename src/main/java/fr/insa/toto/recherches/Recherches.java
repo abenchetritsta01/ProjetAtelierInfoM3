@@ -15,19 +15,20 @@ import fr.insa.toto.model.Machine;
 import fr.insa.toto.model.Operateur;
 import fr.insa.toto.model.Operation;
 import fr.insa.toto.model.Produit;
-import java.util.ArrayList;
-import java.util.List;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.function.ToDoubleFunction;
 
 public class Recherches {
 
-    // En cas d'égalité, garder la première gamme. Aucune gamme admissible donne null.
+    // Garder la première gamme en cas d'égalité. Renvoyer null si aucune ne convient.
     public static Gamme gammeMoinsChere(Produit produit, List<Gamme> gammes) {
         return meilleureGamme(produit, gammes, Gamme::coutGamme);
     }
@@ -54,12 +55,19 @@ public class Recherches {
     // Criticité structurelle : un seul exemplaire d'un type utilisé par une opération.
     // Les machines occupées ou arrêtées comptent aussi dans le parc.
     public static List<Machine> machinesCritiques(List<Machine> machines, List<Operation> operations) {
+        Map<String, Integer> effectifs = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        for (Operation op : operations) {
+            String type = op.getType();
+            if (type != null && !type.isBlank()) effectifs.put(type, 0);
+        }
+        for (Machine m : machines) {
+            if (m.getType() != null) effectifs.computeIfPresent(m.getType(), (type, n) -> n + 1);
+        }
+
+        // Conserver l'ordre des machines de l'atelier.
         List<Machine> resultat = new ArrayList<>();
         for (Machine m : machines) {
-            String type = m.getType();
-            if (type == null || type.isBlank()) continue;
-            boolean utilise = operations.stream().anyMatch(op -> type.equalsIgnoreCase(op.getType()));
-            if (utilise && machines.stream().filter(x -> type.equalsIgnoreCase(x.getType())).count() == 1) {
+            if (m.getType() != null && effectifs.getOrDefault(m.getType(), 0) == 1) {
                 resultat.add(m);
             }
         }
@@ -109,27 +117,27 @@ public class Recherches {
         return resultat;
     }
 
-    // Produits qui ont au moins une gamme dont le coût ne dépasse pas coutMax
     public static List<Produit> produitsParCoutMax(List<Gamme> gammes, float coutMax) {
+        return produitsSousSeuil(gammes, coutMax, Gamme::coutGamme);
+    }
+
+    public static List<Produit> produitsParDureeMax(List<Gamme> gammes, float dureeMax) {
+        return produitsSousSeuil(gammes, dureeMax, Gamme::dureeGamme);
+    }
+
+    // Garder chaque produit une seule fois, dès qu'une gamme respecte le seuil.
+    private static List<Produit> produitsSousSeuil(List<Gamme> gammes, float seuil,
+                                                  ToDoubleFunction<Gamme> critere) {
         List<Produit> resultat = new ArrayList<>();
         for (Gamme g : gammes) {
-            if (g.getProduit() != null && g.coutGamme() <= coutMax && !resultat.contains(g.getProduit())) {
-                resultat.add(g.getProduit());
+            Produit produit = g.getProduit();
+            if (produit != null && critere.applyAsDouble(g) <= seuil && !resultat.contains(produit)) {
+                resultat.add(produit);
             }
         }
         return resultat;
     }
 
-    // Produits qui ont au moins une gamme dont la durée ne dépasse pas dureeMax
-    public static List<Produit> produitsParDureeMax(List<Gamme> gammes, float dureeMax) {
-        List<Produit> resultat = new ArrayList<>();
-        for (Gamme g : gammes) {
-            if (g.getProduit() != null && g.dureeGamme() <= dureeMax && !resultat.contains(g.getProduit())) {
-                resultat.add(g.getProduit());
-            }
-        }
-        return resultat;
-    }
     // recherche des produits par code ou désignation
     public static List<Produit> rechercherProduits(Connection con, String texte)
             throws SQLException {

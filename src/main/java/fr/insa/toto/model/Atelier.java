@@ -142,12 +142,7 @@ public class Atelier {
 
     // Renvoie la machine de cette référence, ou null si elle n'existe pas
     public Machine trouverMachine(String ref) {
-        for (Machine m : machines) {
-            if (memeRef(m.getRefMachine(), ref)) {
-                return m;
-            }
-        }
-        return null;
+        return machines.stream().filter(m -> memeRef(m.getRefMachine(), ref)).findFirst().orElse(null);
     }
 
     public void ajouterMachine(Machine machine) {
@@ -170,10 +165,7 @@ public class Atelier {
     // La référence ne change pas : c'est elle qui identifie la machine
     public void modifierMachine(String ref, String designation, String type,
                                 float coutHoraire, float x, float y) {
-        Machine m = trouverMachine(ref);
-        if (m == null) {
-            throw new IllegalArgumentException("Machine introuvable : " + ref);
-        }
+        Machine m = exigerPresent(trouverMachine(ref), "Machine", ref);
         verifierChampsMachine(ref, designation, type, coutHoraire);
 
         // On ne change pas le type d'une machine si une opération qui l'utilise a un autre type
@@ -210,10 +202,7 @@ public class Atelier {
      */
     public void changerEtatMachine(String ref, EtatMachine etat, String codeOperateur,
                                    String cause, LocalDateTime quand) {
-        Machine m = trouverMachine(ref);
-        if (m == null) {
-            throw new IllegalArgumentException("Machine introuvable : " + ref);
-        }
+        Machine m = exigerPresent(trouverMachine(ref), "Machine", ref);
         if (etat == null) {
             throw new IllegalArgumentException("L'état de la machine est obligatoire.");
         }
@@ -250,10 +239,7 @@ public class Atelier {
     }
 
     public void supprimerMachine(String ref) {
-        Machine m = trouverMachine(ref);
-        if (m == null) {
-            throw new IllegalArgumentException("Machine introuvable : " + ref);
-        }
+        Machine m = exigerPresent(trouverMachine(ref), "Machine", ref);
         // On refuse si la machine est encore utilisée quelque part
         for (Poste p : postes) {
             for (Machine pm : p.getListeMachines()) {
@@ -269,21 +255,11 @@ public class Atelier {
                         + m.getRefMachine() + " : l'opération " + op.getRefOperation() + " l'utilise.");
             }
         }
-        // Les opérateurs ne la savent plus utiliser (on la retire de leurs compétences)
+        // Retirer aussi les compétences et événements liés à la machine supprimée.
         for (Operateur o : operateurs) {
-            ArrayList<Machine> competences = o.getMachinesCompetentes();
-            for (int i = competences.size() - 1; i >= 0; i--) {
-                if (memeRef(competences.get(i).getRefMachine(), m.getRefMachine())) {
-                    competences.remove(i);
-                }
-            }
+            o.getMachinesCompetentes().removeIf(machine -> memeRef(machine.getRefMachine(), m.getRefMachine()));
         }
-        // Son journal de pannes disparaît avec elle
-        for (int i = evenements.size() - 1; i >= 0; i--) {
-            if (memeRef(evenements.get(i).getRefMachine(), m.getRefMachine())) {
-                evenements.remove(i);
-            }
-        }
+        evenements.removeIf(e -> memeRef(e.getRefMachine(), m.getRefMachine()));
         machines.remove(m);
     }
 
@@ -292,12 +268,7 @@ public class Atelier {
 
     // Renvoie le poste de cette référence, ou null s'il n'existe pas
     public Poste trouverPoste(String ref) {
-        for (Poste p : postes) {
-            if (memeRef(p.getRefPoste(), ref)) {
-                return p;
-            }
-        }
-        return null;
+        return postes.stream().filter(p -> memeRef(p.getRefPoste(), ref)).findFirst().orElse(null);
     }
 
     public Poste creerPoste(String ref, String designation, List<String> refsMachines) {
@@ -312,10 +283,7 @@ public class Atelier {
         }
         Poste poste = new Poste(ref.trim(), designation.trim());
         for (String refMachine : refsMachines) {
-            Machine m = trouverMachine(refMachine);
-            if (m == null) {
-                throw new IllegalArgumentException("Machine introuvable : " + refMachine);
-            }
+            Machine m = exigerPresent(trouverMachine(refMachine), "Machine", refMachine);
             poste.ajouterMachine(m);
         }
         postes.add(poste);
@@ -323,23 +291,14 @@ public class Atelier {
     }
 
     public void modifierPoste(String ref, String designation) {
-        Poste p = trouverPoste(ref);
-        if (p == null) {
-            throw new IllegalArgumentException("Poste introuvable : " + ref);
-        }
+        Poste p = exigerPresent(trouverPoste(ref), "Poste", ref);
         exigerTexte(designation, "La désignation du poste");
         p.setdPoste(designation.trim());
     }
 
     public void ajouterMachineAuPoste(String refPoste, String refMachine) {
-        Poste p = trouverPoste(refPoste);
-        if (p == null) {
-            throw new IllegalArgumentException("Poste introuvable : " + refPoste);
-        }
-        Machine m = trouverMachine(refMachine);
-        if (m == null) {
-            throw new IllegalArgumentException("Machine introuvable : " + refMachine);
-        }
+        Poste p = exigerPresent(trouverPoste(refPoste), "Poste", refPoste);
+        Machine m = exigerPresent(trouverMachine(refMachine), "Machine", refMachine);
         if (p.getListeMachines().contains(m)) {
             throw new IllegalArgumentException("La machine " + m.getRefMachine()
                     + " fait déjà partie du poste " + p.getRefPoste() + ".");
@@ -348,10 +307,7 @@ public class Atelier {
     }
 
     public void retirerMachineDuPoste(String refPoste, String refMachine) {
-        Poste p = trouverPoste(refPoste);
-        if (p == null) {
-            throw new IllegalArgumentException("Poste introuvable : " + refPoste);
-        }
+        Poste p = exigerPresent(trouverPoste(refPoste), "Poste", refPoste);
         Machine m = trouverMachine(refMachine);
         if (m == null || !p.getListeMachines().contains(m)) {
             throw new IllegalArgumentException("La machine " + refMachine
@@ -385,10 +341,7 @@ public class Atelier {
     }
 
     public void supprimerPoste(String ref) {
-        Poste p = trouverPoste(ref);
-        if (p == null) {
-            throw new IllegalArgumentException("Poste introuvable : " + ref);
-        }
+        Poste p = exigerPresent(trouverPoste(ref), "Poste", ref);
         for (Operation op : operations) {
             if (memeRef(op.getRefEquipement(), p.getRefPoste())) {
                 throw new IllegalArgumentException("Impossible de supprimer le poste "
@@ -402,12 +355,7 @@ public class Atelier {
 
     // Renvoie le produit de ce code, ou null s'il n'existe pas
     public Produit trouverProduit(String code) {
-        for (Produit p : produits) {
-            if (memeRef(p.getCodeProduit(), code)) {
-                return p;
-            }
-        }
-        return null;
+        return produits.stream().filter(p -> memeRef(p.getCodeProduit(), code)).findFirst().orElse(null);
     }
 
     public void ajouterProduit(Produit produit) {
@@ -426,19 +374,13 @@ public class Atelier {
 
     // Le code ne change pas : c'est lui qui identifie le produit
     public void modifierProduit(String code, String designation) {
-        Produit p = trouverProduit(code);
-        if (p == null) {
-            throw new IllegalArgumentException("Produit introuvable : " + code);
-        }
+        Produit p = exigerPresent(trouverProduit(code), "Produit", code);
         exigerTexte(designation, "La désignation du produit");
         p.setDproduit(designation.trim());
     }
 
     public void supprimerProduit(String code) {
-        Produit p = trouverProduit(code);
-        if (p == null) {
-            throw new IllegalArgumentException("Produit introuvable : " + code);
-        }
+        Produit p = exigerPresent(trouverProduit(code), "Produit", code);
         for (Gamme g : gammes) {
             if (g.getProduit() != null && memeRef(g.getProduit().getCodeProduit(), p.getCodeProduit())) {
                 throw new IllegalArgumentException("Impossible de supprimer le produit "
@@ -452,12 +394,7 @@ public class Atelier {
 
     // Renvoie l'opérateur de ce code, ou null s'il n'existe pas
     public Operateur trouverOperateur(String code) {
-        for (Operateur o : operateurs) {
-            if (memeRef(o.getCode(), code)) {
-                return o;
-            }
-        }
-        return null;
+        return operateurs.stream().filter(o -> memeRef(o.getCode(), code)).findFirst().orElse(null);
     }
 
     public void ajouterOperateur(Operateur operateur) {
@@ -476,9 +413,7 @@ public class Atelier {
         }
         // Les machines qu'il sait utiliser doivent exister dans l'atelier
         for (Machine m : operateur.getMachinesCompetentes()) {
-            if (trouverMachine(m.getRefMachine()) == null) {
-                throw new IllegalArgumentException("Machine introuvable : " + m.getRefMachine());
-            }
+            exigerPresent(trouverMachine(m.getRefMachine()), "Machine", m.getRefMachine());
         }
         operateur.setCode(operateur.getCode().trim());
         operateurs.add(operateur);
@@ -486,10 +421,7 @@ public class Atelier {
 
     // Le code ne change pas : c'est lui qui identifie l'opérateur
     public void modifierOperateur(String code, String nom, String prenom) {
-        Operateur o = trouverOperateur(code);
-        if (o == null) {
-            throw new IllegalArgumentException("Opérateur introuvable : " + code);
-        }
+        Operateur o = exigerPresent(trouverOperateur(code), "Opérateur", code);
         exigerTexte(nom, "Le nom de l'opérateur");
         exigerTexte(prenom, "Le prénom de l'opérateur");
         o.setNom(nom.trim());
@@ -497,10 +429,7 @@ public class Atelier {
     }
 
     public void changerEtatOperateur(String code, EtatOperateur etat) {
-        Operateur o = trouverOperateur(code);
-        if (o == null) {
-            throw new IllegalArgumentException("Opérateur introuvable : " + code);
-        }
+        Operateur o = exigerPresent(trouverOperateur(code), "Opérateur", code);
         if (etat == null) {
             throw new IllegalArgumentException("L'état de l'opérateur est obligatoire.");
         }
@@ -508,14 +437,8 @@ public class Atelier {
     }
 
     public void ajouterCompetence(String codeOperateur, String refMachine) {
-        Operateur o = trouverOperateur(codeOperateur);
-        if (o == null) {
-            throw new IllegalArgumentException("Opérateur introuvable : " + codeOperateur);
-        }
-        Machine m = trouverMachine(refMachine);
-        if (m == null) {
-            throw new IllegalArgumentException("Machine introuvable : " + refMachine);
-        }
+        Operateur o = exigerPresent(trouverOperateur(codeOperateur), "Opérateur", codeOperateur);
+        Machine m = exigerPresent(trouverMachine(refMachine), "Machine", refMachine);
         if (o.estCompetentSur(m)) {
             throw new IllegalArgumentException(o.getCode() + " sait déjà utiliser la machine "
                     + m.getRefMachine() + ".");
@@ -524,10 +447,7 @@ public class Atelier {
     }
 
     public void retirerCompetence(String codeOperateur, String refMachine) {
-        Operateur o = trouverOperateur(codeOperateur);
-        if (o == null) {
-            throw new IllegalArgumentException("Opérateur introuvable : " + codeOperateur);
-        }
+        Operateur o = exigerPresent(trouverOperateur(codeOperateur), "Opérateur", codeOperateur);
         ArrayList<Machine> competences = o.getMachinesCompetentes();
         for (int i = competences.size() - 1; i >= 0; i--) {
             if (memeRef(competences.get(i).getRefMachine(), refMachine)) {
@@ -539,10 +459,7 @@ public class Atelier {
     }
 
     public void supprimerOperateur(String code) {
-        Operateur o = trouverOperateur(code);
-        if (o == null) {
-            throw new IllegalArgumentException("Opérateur introuvable : " + code);
-        }
+        Operateur o = exigerPresent(trouverOperateur(code), "Opérateur", code);
         operateurs.remove(o);
     }
 
@@ -551,12 +468,7 @@ public class Atelier {
 
     // Renvoie l'opération de cette référence, ou null si elle n'existe pas
     public Operation trouverOperation(String ref) {
-        for (Operation op : operations) {
-            if (memeRef(op.getRefOperation(), ref)) {
-                return op;
-            }
-        }
-        return null;
+        return operations.stream().filter(op -> memeRef(op.getRefOperation(), ref)).findFirst().orElse(null);
     }
 
     public Operation creerOperation(String ref, String designation, String type,
@@ -575,10 +487,7 @@ public class Atelier {
     // La référence ne change pas : c'est elle qui identifie l'opération
     public void modifierOperation(String ref, String designation, String type,
                                   String refEquipement, float duree) {
-        Operation op = trouverOperation(ref);
-        if (op == null) {
-            throw new IllegalArgumentException("Opération introuvable : " + ref);
-        }
+        Operation op = exigerPresent(trouverOperation(ref), "Opération", ref);
         Equipement equipement = verifierChampsOperation(designation, type, refEquipement, duree);
         op.setdOperation(designation.trim());
         op.setType(type.trim());
@@ -591,10 +500,7 @@ public class Atelier {
     }
 
     public void supprimerOperation(String ref) {
-        Operation op = trouverOperation(ref);
-        if (op == null) {
-            throw new IllegalArgumentException("Opération introuvable : " + ref);
-        }
+        Operation op = exigerPresent(trouverOperation(ref), "Opération", ref);
         for (Gamme g : gammes) {
             for (Operation o : g.getListeOperations()) {
                 if (memeRef(o.getRefOperation(), op.getRefOperation())) {
@@ -611,12 +517,7 @@ public class Atelier {
 
     // Renvoie la gamme de cette référence, ou null si elle n'existe pas
     public Gamme trouverGamme(String ref) {
-        for (Gamme g : gammes) {
-            if (memeRef(g.getRefGamme(), ref)) {
-                return g;
-            }
-        }
-        return null;
+        return gammes.stream().filter(g -> memeRef(g.getRefGamme(), ref)).findFirst().orElse(null);
     }
 
     // Les opérations sont données dans l'ordre où elles s'enchaînent
@@ -626,20 +527,14 @@ public class Atelier {
             throw new IllegalArgumentException("La référence de gamme « " + ref.trim()
                     + " » existe déjà.");
         }
-        Produit produit = trouverProduit(codeProduit);
-        if (produit == null) {
-            throw new IllegalArgumentException("Produit introuvable : " + codeProduit);
-        }
+        Produit produit = exigerPresent(trouverProduit(codeProduit), "Produit", codeProduit);
         if (refsOperations == null || refsOperations.isEmpty()) {
             throw new IllegalArgumentException("Une gamme doit contenir au moins une opération.");
         }
         Gamme gamme = new Gamme(ref.trim());
         gamme.setProduit(produit);
         for (String refOperation : refsOperations) {
-            Operation op = trouverOperation(refOperation);
-            if (op == null) {
-                throw new IllegalArgumentException("Opération introuvable : " + refOperation);
-            }
+            Operation op = exigerPresent(trouverOperation(refOperation), "Opération", refOperation);
             if (gamme.getListeOperations().contains(op)) {
                 throw new IllegalArgumentException("L'opération " + op.getRefOperation()
                         + " apparaît deux fois dans la gamme.");
@@ -652,27 +547,15 @@ public class Atelier {
 
     // Change le produit fabriqué par la gamme
     public void modifierGamme(String ref, String codeProduit) {
-        Gamme g = trouverGamme(ref);
-        if (g == null) {
-            throw new IllegalArgumentException("Gamme introuvable : " + ref);
-        }
-        Produit produit = trouverProduit(codeProduit);
-        if (produit == null) {
-            throw new IllegalArgumentException("Produit introuvable : " + codeProduit);
-        }
+        Gamme g = exigerPresent(trouverGamme(ref), "Gamme", ref);
+        Produit produit = exigerPresent(trouverProduit(codeProduit), "Produit", codeProduit);
         g.setProduit(produit);
     }
 
     // L'opération est ajoutée à la fin de la gamme
     public void ajouterOperationALaGamme(String refGamme, String refOperation) {
-        Gamme g = trouverGamme(refGamme);
-        if (g == null) {
-            throw new IllegalArgumentException("Gamme introuvable : " + refGamme);
-        }
-        Operation op = trouverOperation(refOperation);
-        if (op == null) {
-            throw new IllegalArgumentException("Opération introuvable : " + refOperation);
-        }
+        Gamme g = exigerPresent(trouverGamme(refGamme), "Gamme", refGamme);
+        Operation op = exigerPresent(trouverOperation(refOperation), "Opération", refOperation);
         if (g.getListeOperations().contains(op)) {
             throw new IllegalArgumentException("L'opération " + op.getRefOperation()
                     + " fait déjà partie de la gamme " + g.getRefGamme() + ".");
@@ -681,10 +564,7 @@ public class Atelier {
     }
 
     public void retirerOperationDeLaGamme(String refGamme, String refOperation) {
-        Gamme g = trouverGamme(refGamme);
-        if (g == null) {
-            throw new IllegalArgumentException("Gamme introuvable : " + refGamme);
-        }
+        Gamme g = exigerPresent(trouverGamme(refGamme), "Gamme", refGamme);
         Operation op = trouverOperation(refOperation);
         if (op == null || !g.getListeOperations().contains(op)) {
             throw new IllegalArgumentException("L'opération " + refOperation
@@ -699,10 +579,7 @@ public class Atelier {
     }
 
     public void supprimerGamme(String ref) {
-        Gamme g = trouverGamme(ref);
-        if (g == null) {
-            throw new IllegalArgumentException("Gamme introuvable : " + ref);
-        }
+        Gamme g = exigerPresent(trouverGamme(ref), "Gamme", ref);
         gammes.remove(g);
     }
 
@@ -791,10 +668,7 @@ public class Atelier {
         if (duree <= 0) {
             throw new IllegalArgumentException("La durée de l'opération doit être supérieure à 0.");
         }
-        Equipement equipement = trouverEquipement(refEquipement);
-        if (equipement == null) {
-            throw new IllegalArgumentException("Équipement introuvable : " + refEquipement);
-        }
+        Equipement equipement = exigerPresent(trouverEquipement(refEquipement), "Équipement", refEquipement);
         // Une machine ne réalise qu'un seul type d'opération : le type doit correspondre
         if (equipement instanceof Machine) {
             Machine m = (Machine) equipement;
@@ -805,13 +679,7 @@ public class Atelier {
             }
         } else if (equipement instanceof Poste) {
             Poste p = (Poste) equipement;
-            boolean trouve = false;
-            for (Machine m : p.getListeMachines()) {
-                if (memeRef(m.getType(), type)) {
-                    trouve = true;
-                }
-            }
-            if (!trouve) {
+            if (p.getListeMachines().stream().noneMatch(m -> memeRef(m.getType(), type))) {
                 throw new IllegalArgumentException("Le poste " + p.getRefPoste()
                         + " ne contient aucune machine de type « " + type.trim() + " ».");
             }
@@ -849,26 +717,12 @@ public class Atelier {
     }
 
     private List<String> refsMachines() {
-        List<String> refs = new ArrayList<>();
-        for (Machine m : machines) {
-            refs.add(m.getRefMachine());
-        }
-        return refs;
+        return machines.stream().map(Machine::getRefMachine).toList();
     }
 
     // Une référence d'équipement est unique, qu'on soit une machine ou un poste
     private boolean referenceEquipementExiste(String ref) {
-        for (Machine m : machines) {
-            if (memeRef(m.getRefMachine(), ref)) {
-                return true;
-            }
-        }
-        for (Poste p : postes) {
-            if (memeRef(p.getRefPoste(), ref)) {
-                return true;
-            }
-        }
-        return false;
+        return trouverEquipement(ref) != null;
     }
 
     private void verifierChampsMachine(String ref, String designation, String type, float coutHoraire) {
@@ -883,6 +737,14 @@ public class Atelier {
     // Deux références sont identiques si elles sont écrites pareil (majuscules et espaces ignorés)
     private static boolean memeRef(String a, String b) {
         return a != null && b != null && a.trim().equalsIgnoreCase(b.trim());
+    }
+
+    // Les recherches publiques peuvent renvoyer null. Une modification exige un résultat.
+    private static <T> T exigerPresent(T element, String nature, String reference) {
+        if (element == null) {
+            throw new IllegalArgumentException(nature + " introuvable : " + reference);
+        }
+        return element;
     }
 
     private static void exigerTexte(String valeur, String nomDuChamp) {

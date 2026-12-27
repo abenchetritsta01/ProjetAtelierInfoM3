@@ -44,6 +44,9 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Function;
+import java.util.function.IntConsumer;
+import java.util.stream.Collectors;
 
 /**
  * Menu en mode texte pour utiliser l'Atelier « à la main », dans la console.
@@ -115,6 +118,23 @@ public class MenuConsole {
         return choix;
     }
 
+    // Les six menus de gestion appliquent les mêmes droits et traitent les erreurs de saisie.
+    private void menuGestion(String titre, String options, IntConsumer action) {
+        while (true) {
+            ConsoleFdB.println("");
+            ConsoleFdB.println("--- " + titre + " ---");
+            int choix = choixGestion(options);
+            if (choix == 0) {
+                return;
+            }
+            try {
+                action.accept(choix);
+            } catch (IllegalArgumentException e) {
+                ConsoleFdB.println("Erreur : " + e.getMessage());
+            }
+        }
+    }
+
     // ============================== MENU PRINCIPAL ==============================
 
     private void menuPrincipal() {
@@ -175,331 +195,263 @@ public class MenuConsole {
     // ============================== MACHINES ==============================
 
     private void menuMachines() {
-        while (true) {
-            ConsoleFdB.println("");
-            ConsoleFdB.println("--- MACHINES ---");
-            int choix = choixGestion("1) Lister  2) Ajouter  3) Modifier  4) Changer l'état  5) Supprimer  0) Retour");
-            if (choix == 0) {
-                return;
-            }
-            // Toute erreur de l'utilisateur remonte jusqu'ici et s'affiche, sans arrêter le programme
-            try {
-                switch (choix) {
-                    case 1:
-                        afficherMachines(atelier.getMachines(), "Aucune machine.");
-                        break;
-                    case 2:
-                        String ref = ConsoleFdB.entreeString("Référence :");
-                        String des = ConsoleFdB.entreeString("Désignation :");
-                        String type = ConsoleFdB.entreeString("Type (Découpe, Perçage...) :");
-                        float cout = (float) ConsoleFdB.entreeDouble("Coût horaire :");
-                        float x = (float) ConsoleFdB.entreeDouble("Position x :");
-                        float y = (float) ConsoleFdB.entreeDouble("Position y :");
-                        atelier.ajouterMachine(new Machine(ref, des, type, cout, x, y, EtatMachine.DISPONIBLE));
-                        ConsoleFdB.println("Machine ajoutée.");
-                        break;
-                    case 3:
-                        String refM = ConsoleFdB.entreeString("Référence de la machine à modifier :");
-                        String desM = ConsoleFdB.entreeString("Nouvelle désignation :");
-                        String typeM = ConsoleFdB.entreeString("Nouveau type :");
-                        float coutM = (float) ConsoleFdB.entreeDouble("Nouveau coût horaire :");
-                        float xM = (float) ConsoleFdB.entreeDouble("Nouvelle position x :");
-                        float yM = (float) ConsoleFdB.entreeDouble("Nouvelle position y :");
-                        atelier.modifierMachine(refM, desM, typeM, coutM, xM, yM);
-                        ConsoleFdB.println("Machine modifiée.");
-                        break;
-                    case 4:
-                        String refE = ConsoleFdB.entreeString("Référence de la machine :");
-                        EtatMachine etat = lireChoix("Nouvel état :", EtatMachine.values());
-                        int avant = atelier.getEvenements().size();
-                        atelier.changerEtatMachine(refE, etat);
-                        ConsoleFdB.println("État modifié.");
-                        if (atelier.getEvenements().size() > avant) {
-                            ConsoleFdB.println("Événement enregistré dans le journal des pannes : "
-                                    + decrire(atelier.getEvenements().get(avant)));
-                        }
-                        break;
-                    case 5:
-                        atelier.supprimerMachine(ConsoleFdB.entreeString("Référence de la machine à supprimer :"));
-                        ConsoleFdB.println("Machine supprimée.");
-                        break;
-                    default:
-                        ConsoleFdB.println("Choix inconnu.");
+        menuGestion("MACHINES", "1) Lister  2) Ajouter  3) Modifier  4) Changer l'état  5) Supprimer  0) Retour",
+                this::gererMachines);
+    }
+
+    private void gererMachines(int choix) {
+        switch (choix) {
+            case 1:
+                afficherMachines(atelier.getMachines(), "Aucune machine.");
+                break;
+            case 2:
+                String ref = ConsoleFdB.entreeString("Référence :");
+                String des = ConsoleFdB.entreeString("Désignation :");
+                String type = ConsoleFdB.entreeString("Type (Découpe, Perçage...) :");
+                float cout = (float) ConsoleFdB.entreeDouble("Coût horaire :");
+                float x = (float) ConsoleFdB.entreeDouble("Position x :");
+                float y = (float) ConsoleFdB.entreeDouble("Position y :");
+                atelier.ajouterMachine(new Machine(ref, des, type, cout, x, y, EtatMachine.DISPONIBLE));
+                ConsoleFdB.println("Machine ajoutée.");
+                break;
+            case 3:
+                String refM = ConsoleFdB.entreeString("Référence de la machine à modifier :");
+                String desM = ConsoleFdB.entreeString("Nouvelle désignation :");
+                String typeM = ConsoleFdB.entreeString("Nouveau type :");
+                float coutM = (float) ConsoleFdB.entreeDouble("Nouveau coût horaire :");
+                float xM = (float) ConsoleFdB.entreeDouble("Nouvelle position x :");
+                float yM = (float) ConsoleFdB.entreeDouble("Nouvelle position y :");
+                atelier.modifierMachine(refM, desM, typeM, coutM, xM, yM);
+                ConsoleFdB.println("Machine modifiée.");
+                break;
+            case 4:
+                String refE = ConsoleFdB.entreeString("Référence de la machine :");
+                EtatMachine etat = lireChoix("Nouvel état :", EtatMachine.values());
+                int avant = atelier.getEvenements().size();
+                atelier.changerEtatMachine(refE, etat);
+                ConsoleFdB.println("État modifié.");
+                if (atelier.getEvenements().size() > avant) {
+                    ConsoleFdB.println("Événement enregistré dans le journal des pannes : "
+                            + decrire(atelier.getEvenements().get(avant)));
                 }
-            } catch (IllegalArgumentException e) {
-                ConsoleFdB.println("Erreur : " + e.getMessage());
-            }
+                break;
+            case 5:
+                atelier.supprimerMachine(ConsoleFdB.entreeString("Référence de la machine à supprimer :"));
+                ConsoleFdB.println("Machine supprimée.");
+                break;
+            default:
+                ConsoleFdB.println("Choix inconnu.");
         }
     }
 
     // ============================== POSTES ==============================
 
     private void menuPostes() {
-        while (true) {
-            ConsoleFdB.println("");
-            ConsoleFdB.println("--- POSTES ---");
-            int choix = choixGestion("1) Lister  2) Créer  3) Modifier la désignation  4) Ajouter une machine"
-                    + "  5) Retirer une machine  6) Supprimer  0) Retour");
-            if (choix == 0) {
-                return;
-            }
-            try {
-                switch (choix) {
-                    case 1:
-                        for (Poste p : atelier.getPostes()) {
-                            ConsoleFdB.println("  " + decrire(p));
-                        }
-                        if (atelier.getPostes().isEmpty()) {
-                            ConsoleFdB.println("  (aucun poste)");
-                        }
-                        break;
-                    case 2:
-                        String ref = ConsoleFdB.entreeString("Référence du poste :");
-                        String des = ConsoleFdB.entreeString("Désignation :");
-                        List<String> refs = lireListe("Références des machines");
-                        atelier.creerPoste(ref, des, refs);
-                        ConsoleFdB.println("Poste créé.");
-                        break;
-                    case 3:
-                        String refP = ConsoleFdB.entreeString("Référence du poste :");
-                        atelier.modifierPoste(refP, ConsoleFdB.entreeString("Nouvelle désignation :"));
-                        ConsoleFdB.println("Poste modifié.");
-                        break;
-                    case 4:
-                        String refA = ConsoleFdB.entreeString("Référence du poste :");
-                        atelier.ajouterMachineAuPoste(refA, ConsoleFdB.entreeString("Référence de la machine à ajouter :"));
-                        ConsoleFdB.println("Machine ajoutée au poste.");
-                        break;
-                    case 5:
-                        String refR = ConsoleFdB.entreeString("Référence du poste :");
-                        atelier.retirerMachineDuPoste(refR, ConsoleFdB.entreeString("Référence de la machine à retirer :"));
-                        ConsoleFdB.println("Machine retirée du poste.");
-                        break;
-                    case 6:
-                        atelier.supprimerPoste(ConsoleFdB.entreeString("Référence du poste à supprimer :"));
-                        ConsoleFdB.println("Poste supprimé.");
-                        break;
-                    default:
-                        ConsoleFdB.println("Choix inconnu.");
-                }
-            } catch (IllegalArgumentException e) {
-                ConsoleFdB.println("Erreur : " + e.getMessage());
-            }
+        menuGestion("POSTES", "1) Lister  2) Créer  3) Modifier la désignation  4) Ajouter une machine"
+                    + "  5) Retirer une machine  6) Supprimer  0) Retour",
+                this::gererPostes);
+    }
+
+    private void gererPostes(int choix) {
+        switch (choix) {
+            case 1:
+                afficherListe(atelier.getPostes(), this::decrire, "  (aucun poste)");
+                break;
+            case 2:
+                String ref = ConsoleFdB.entreeString("Référence du poste :");
+                String des = ConsoleFdB.entreeString("Désignation :");
+                List<String> refs = lireListe("Références des machines");
+                atelier.creerPoste(ref, des, refs);
+                ConsoleFdB.println("Poste créé.");
+                break;
+            case 3:
+                String refP = ConsoleFdB.entreeString("Référence du poste :");
+                atelier.modifierPoste(refP, ConsoleFdB.entreeString("Nouvelle désignation :"));
+                ConsoleFdB.println("Poste modifié.");
+                break;
+            case 4:
+                String refA = ConsoleFdB.entreeString("Référence du poste :");
+                atelier.ajouterMachineAuPoste(refA, ConsoleFdB.entreeString("Référence de la machine à ajouter :"));
+                ConsoleFdB.println("Machine ajoutée au poste.");
+                break;
+            case 5:
+                String refR = ConsoleFdB.entreeString("Référence du poste :");
+                atelier.retirerMachineDuPoste(refR, ConsoleFdB.entreeString("Référence de la machine à retirer :"));
+                ConsoleFdB.println("Machine retirée du poste.");
+                break;
+            case 6:
+                atelier.supprimerPoste(ConsoleFdB.entreeString("Référence du poste à supprimer :"));
+                ConsoleFdB.println("Poste supprimé.");
+                break;
+            default:
+                ConsoleFdB.println("Choix inconnu.");
         }
     }
 
     // ============================== PRODUITS ==============================
 
     private void menuProduits() {
-        while (true) {
-            ConsoleFdB.println("");
-            ConsoleFdB.println("--- PRODUITS ---");
-            int choix = choixGestion("1) Lister  2) Ajouter  3) Modifier  4) Supprimer  0) Retour");
-            if (choix == 0) {
-                return;
-            }
-            try {
-                switch (choix) {
-                    case 1:
-                        for (Produit p : atelier.getProduits()) {
-                            ConsoleFdB.println("  " + p.getCodeProduit() + " : " + p.getDproduit());
-                        }
-                        if (atelier.getProduits().isEmpty()) {
-                            ConsoleFdB.println("  (aucun produit)");
-                        }
-                        break;
-                    case 2:
-                        String code = ConsoleFdB.entreeString("Code du produit :");
-                        String des = ConsoleFdB.entreeString("Désignation :");
-                        atelier.ajouterProduit(new Produit(code, des));
-                        ConsoleFdB.println("Produit ajouté.");
-                        break;
-                    case 3:
-                        String codeM = ConsoleFdB.entreeString("Code du produit à modifier :");
-                        atelier.modifierProduit(codeM, ConsoleFdB.entreeString("Nouvelle désignation :"));
-                        ConsoleFdB.println("Produit modifié.");
-                        break;
-                    case 4:
-                        atelier.supprimerProduit(ConsoleFdB.entreeString("Code du produit à supprimer :"));
-                        ConsoleFdB.println("Produit supprimé.");
-                        break;
-                    default:
-                        ConsoleFdB.println("Choix inconnu.");
-                }
-            } catch (IllegalArgumentException e) {
-                ConsoleFdB.println("Erreur : " + e.getMessage());
-            }
+        menuGestion("PRODUITS", "1) Lister  2) Ajouter  3) Modifier  4) Supprimer  0) Retour",
+                this::gererProduits);
+    }
+
+    private void gererProduits(int choix) {
+        switch (choix) {
+            case 1:
+                afficherListe(atelier.getProduits(), this::decrire, "  (aucun produit)");
+                break;
+            case 2:
+                String code = ConsoleFdB.entreeString("Code du produit :");
+                String des = ConsoleFdB.entreeString("Désignation :");
+                atelier.ajouterProduit(new Produit(code, des));
+                ConsoleFdB.println("Produit ajouté.");
+                break;
+            case 3:
+                String codeM = ConsoleFdB.entreeString("Code du produit à modifier :");
+                atelier.modifierProduit(codeM, ConsoleFdB.entreeString("Nouvelle désignation :"));
+                ConsoleFdB.println("Produit modifié.");
+                break;
+            case 4:
+                atelier.supprimerProduit(ConsoleFdB.entreeString("Code du produit à supprimer :"));
+                ConsoleFdB.println("Produit supprimé.");
+                break;
+            default:
+                ConsoleFdB.println("Choix inconnu.");
         }
     }
 
     // ============================== OPÉRATEURS ==============================
 
     private void menuOperateurs() {
-        while (true) {
-            ConsoleFdB.println("");
-            ConsoleFdB.println("--- OPÉRATEURS ---");
-            int choix = choixGestion("1) Lister  2) Ajouter  3) Modifier  4) Changer l'état  5) Ajouter une compétence"
-                    + "  6) Retirer une compétence  7) Supprimer  0) Retour");
-            if (choix == 0) {
-                return;
-            }
-            try {
-                switch (choix) {
-                    case 1:
-                        for (Operateur o : atelier.getOperateurs()) {
-                            ConsoleFdB.println("  " + decrire(o));
-                        }
-                        if (atelier.getOperateurs().isEmpty()) {
-                            ConsoleFdB.println("  (aucun opérateur)");
-                        }
-                        break;
-                    case 2:
-                        String code = ConsoleFdB.entreeString("Code :");
-                        String nom = ConsoleFdB.entreeString("Nom :");
-                        String prenom = ConsoleFdB.entreeString("Prénom :");
-                        atelier.ajouterOperateur(new Operateur(code, nom, prenom, EtatOperateur.DISPONIBLE));
-                        ConsoleFdB.println("Opérateur ajouté (état : DISPONIBLE).");
-                        break;
-                    case 3:
-                        String codeM = ConsoleFdB.entreeString("Code de l'opérateur à modifier :");
-                        String nomM = ConsoleFdB.entreeString("Nouveau nom :");
-                        String prenomM = ConsoleFdB.entreeString("Nouveau prénom :");
-                        atelier.modifierOperateur(codeM, nomM, prenomM);
-                        ConsoleFdB.println("Opérateur modifié.");
-                        break;
-                    case 4:
-                        String codeE = ConsoleFdB.entreeString("Code de l'opérateur :");
-                        EtatOperateur etat = lireChoix("Nouvel état :", EtatOperateur.values());
-                        atelier.changerEtatOperateur(codeE, etat);
-                        ConsoleFdB.println("État modifié.");
-                        break;
-                    case 5:
-                        String codeA = ConsoleFdB.entreeString("Code de l'opérateur :");
-                        atelier.ajouterCompetence(codeA, ConsoleFdB.entreeString("Référence de la machine :"));
-                        ConsoleFdB.println("Compétence ajoutée.");
-                        break;
-                    case 6:
-                        String codeR = ConsoleFdB.entreeString("Code de l'opérateur :");
-                        atelier.retirerCompetence(codeR, ConsoleFdB.entreeString("Référence de la machine :"));
-                        ConsoleFdB.println("Compétence retirée.");
-                        break;
-                    case 7:
-                        atelier.supprimerOperateur(ConsoleFdB.entreeString("Code de l'opérateur à supprimer :"));
-                        ConsoleFdB.println("Opérateur supprimé.");
-                        break;
-                    default:
-                        ConsoleFdB.println("Choix inconnu.");
-                }
-            } catch (IllegalArgumentException e) {
-                ConsoleFdB.println("Erreur : " + e.getMessage());
-            }
+        menuGestion("OPÉRATEURS", "1) Lister  2) Ajouter  3) Modifier  4) Changer l'état  5) Ajouter une compétence"
+                    + "  6) Retirer une compétence  7) Supprimer  0) Retour",
+                this::gererOperateurs);
+    }
+
+    private void gererOperateurs(int choix) {
+        switch (choix) {
+            case 1:
+                afficherListe(atelier.getOperateurs(), this::decrire, "  (aucun opérateur)");
+                break;
+            case 2:
+                String code = ConsoleFdB.entreeString("Code :");
+                String nom = ConsoleFdB.entreeString("Nom :");
+                String prenom = ConsoleFdB.entreeString("Prénom :");
+                atelier.ajouterOperateur(new Operateur(code, nom, prenom, EtatOperateur.DISPONIBLE));
+                ConsoleFdB.println("Opérateur ajouté (état : DISPONIBLE).");
+                break;
+            case 3:
+                String codeM = ConsoleFdB.entreeString("Code de l'opérateur à modifier :");
+                String nomM = ConsoleFdB.entreeString("Nouveau nom :");
+                String prenomM = ConsoleFdB.entreeString("Nouveau prénom :");
+                atelier.modifierOperateur(codeM, nomM, prenomM);
+                ConsoleFdB.println("Opérateur modifié.");
+                break;
+            case 4:
+                String codeE = ConsoleFdB.entreeString("Code de l'opérateur :");
+                EtatOperateur etat = lireChoix("Nouvel état :", EtatOperateur.values());
+                atelier.changerEtatOperateur(codeE, etat);
+                ConsoleFdB.println("État modifié.");
+                break;
+            case 5:
+                String codeA = ConsoleFdB.entreeString("Code de l'opérateur :");
+                atelier.ajouterCompetence(codeA, ConsoleFdB.entreeString("Référence de la machine :"));
+                ConsoleFdB.println("Compétence ajoutée.");
+                break;
+            case 6:
+                String codeR = ConsoleFdB.entreeString("Code de l'opérateur :");
+                atelier.retirerCompetence(codeR, ConsoleFdB.entreeString("Référence de la machine :"));
+                ConsoleFdB.println("Compétence retirée.");
+                break;
+            case 7:
+                atelier.supprimerOperateur(ConsoleFdB.entreeString("Code de l'opérateur à supprimer :"));
+                ConsoleFdB.println("Opérateur supprimé.");
+                break;
+            default:
+                ConsoleFdB.println("Choix inconnu.");
         }
     }
 
     // ============================== OPÉRATIONS ==============================
 
     private void menuOperations() {
-        while (true) {
-            ConsoleFdB.println("");
-            ConsoleFdB.println("--- OPÉRATIONS ---");
-            int choix = choixGestion("1) Lister  2) Créer  3) Modifier  4) Supprimer  0) Retour");
-            if (choix == 0) {
-                return;
-            }
-            try {
-                switch (choix) {
-                    case 1:
-                        for (Operation op : atelier.getOperations()) {
-                            ConsoleFdB.println("  " + decrire(op));
-                        }
-                        if (atelier.getOperations().isEmpty()) {
-                            ConsoleFdB.println("  (aucune opération)");
-                        }
-                        break;
-                    case 2:
-                        String ref = ConsoleFdB.entreeString("Référence :");
-                        String des = ConsoleFdB.entreeString("Désignation :");
-                        String type = ConsoleFdB.entreeString("Type d'opération :");
-                        String refEq = ConsoleFdB.entreeString("Référence de la machine ou du poste :");
-                        float duree = (float) ConsoleFdB.entreeDouble("Durée en heures :");
-                        atelier.creerOperation(ref, des, type, refEq, duree);
-                        ConsoleFdB.println("Opération créée.");
-                        break;
-                    case 3:
-                        String refM = ConsoleFdB.entreeString("Référence de l'opération à modifier :");
-                        String desM = ConsoleFdB.entreeString("Nouvelle désignation :");
-                        String typeM = ConsoleFdB.entreeString("Nouveau type :");
-                        String refEqM = ConsoleFdB.entreeString("Nouvelle machine ou nouveau poste :");
-                        float dureeM = (float) ConsoleFdB.entreeDouble("Nouvelle durée en heures :");
-                        atelier.modifierOperation(refM, desM, typeM, refEqM, dureeM);
-                        ConsoleFdB.println("Opération modifiée.");
-                        break;
-                    case 4:
-                        atelier.supprimerOperation(ConsoleFdB.entreeString("Référence de l'opération à supprimer :"));
-                        ConsoleFdB.println("Opération supprimée.");
-                        break;
-                    default:
-                        ConsoleFdB.println("Choix inconnu.");
-                }
-            } catch (IllegalArgumentException e) {
-                ConsoleFdB.println("Erreur : " + e.getMessage());
-            }
+        menuGestion("OPÉRATIONS", "1) Lister  2) Créer  3) Modifier  4) Supprimer  0) Retour",
+                this::gererOperations);
+    }
+
+    private void gererOperations(int choix) {
+        switch (choix) {
+            case 1:
+                afficherListe(atelier.getOperations(), this::decrire, "  (aucune opération)");
+                break;
+            case 2:
+                String ref = ConsoleFdB.entreeString("Référence :");
+                String des = ConsoleFdB.entreeString("Désignation :");
+                String type = ConsoleFdB.entreeString("Type d'opération :");
+                String refEq = ConsoleFdB.entreeString("Référence de la machine ou du poste :");
+                float duree = (float) ConsoleFdB.entreeDouble("Durée en heures :");
+                atelier.creerOperation(ref, des, type, refEq, duree);
+                ConsoleFdB.println("Opération créée.");
+                break;
+            case 3:
+                String refM = ConsoleFdB.entreeString("Référence de l'opération à modifier :");
+                String desM = ConsoleFdB.entreeString("Nouvelle désignation :");
+                String typeM = ConsoleFdB.entreeString("Nouveau type :");
+                String refEqM = ConsoleFdB.entreeString("Nouvelle machine ou nouveau poste :");
+                float dureeM = (float) ConsoleFdB.entreeDouble("Nouvelle durée en heures :");
+                atelier.modifierOperation(refM, desM, typeM, refEqM, dureeM);
+                ConsoleFdB.println("Opération modifiée.");
+                break;
+            case 4:
+                atelier.supprimerOperation(ConsoleFdB.entreeString("Référence de l'opération à supprimer :"));
+                ConsoleFdB.println("Opération supprimée.");
+                break;
+            default:
+                ConsoleFdB.println("Choix inconnu.");
         }
     }
 
     // ============================== GAMMES ==============================
 
     private void menuGammes() {
-        while (true) {
-            ConsoleFdB.println("");
-            ConsoleFdB.println("--- GAMMES ---");
-            int choix = choixGestion("1) Lister (avec coût et durée)  2) Créer  3) Changer le produit"
-                    + "  4) Ajouter une opération  5) Retirer une opération  6) Supprimer  0) Retour");
-            if (choix == 0) {
-                return;
-            }
-            try {
-                switch (choix) {
-                    case 1:
-                        for (Gamme g : atelier.getGammes()) {
-                            ConsoleFdB.println("  " + decrire(g));
-                        }
-                        if (atelier.getGammes().isEmpty()) {
-                            ConsoleFdB.println("  (aucune gamme)");
-                        }
-                        break;
-                    case 2:
-                        String ref = ConsoleFdB.entreeString("Référence de la gamme :");
-                        String code = ConsoleFdB.entreeString("Code du produit fabriqué :");
-                        List<String> ops = lireListe("Références des opérations, dans l'ordre");
-                        atelier.creerGamme(ref, code, ops);
-                        ConsoleFdB.println("Gamme créée.");
-                        break;
-                    case 3:
-                        String refP = ConsoleFdB.entreeString("Référence de la gamme :");
-                        atelier.modifierGamme(refP, ConsoleFdB.entreeString("Code du nouveau produit :"));
-                        ConsoleFdB.println("Gamme modifiée.");
-                        break;
-                    case 4:
-                        String refA = ConsoleFdB.entreeString("Référence de la gamme :");
-                        atelier.ajouterOperationALaGamme(refA, ConsoleFdB.entreeString("Référence de l'opération à ajouter :"));
-                        ConsoleFdB.println("Opération ajoutée à la fin de la gamme.");
-                        break;
-                    case 5:
-                        String refR = ConsoleFdB.entreeString("Référence de la gamme :");
-                        atelier.retirerOperationDeLaGamme(refR, ConsoleFdB.entreeString("Référence de l'opération à retirer :"));
-                        ConsoleFdB.println("Opération retirée de la gamme.");
-                        break;
-                    case 6:
-                        atelier.supprimerGamme(ConsoleFdB.entreeString("Référence de la gamme à supprimer :"));
-                        ConsoleFdB.println("Gamme supprimée.");
-                        break;
-                    default:
-                        ConsoleFdB.println("Choix inconnu.");
-                }
-            } catch (IllegalArgumentException e) {
-                ConsoleFdB.println("Erreur : " + e.getMessage());
-            }
+        menuGestion("GAMMES", "1) Lister (avec coût et durée)  2) Créer  3) Changer le produit"
+                    + "  4) Ajouter une opération  5) Retirer une opération  6) Supprimer  0) Retour",
+                this::gererGammes);
+    }
+
+    private void gererGammes(int choix) {
+        switch (choix) {
+            case 1:
+                afficherListe(atelier.getGammes(), this::decrire, "  (aucune gamme)");
+                break;
+            case 2:
+                String ref = ConsoleFdB.entreeString("Référence de la gamme :");
+                String code = ConsoleFdB.entreeString("Code du produit fabriqué :");
+                List<String> ops = lireListe("Références des opérations, dans l'ordre");
+                atelier.creerGamme(ref, code, ops);
+                ConsoleFdB.println("Gamme créée.");
+                break;
+            case 3:
+                String refP = ConsoleFdB.entreeString("Référence de la gamme :");
+                atelier.modifierGamme(refP, ConsoleFdB.entreeString("Code du nouveau produit :"));
+                ConsoleFdB.println("Gamme modifiée.");
+                break;
+            case 4:
+                String refA = ConsoleFdB.entreeString("Référence de la gamme :");
+                atelier.ajouterOperationALaGamme(refA, ConsoleFdB.entreeString("Référence de l'opération à ajouter :"));
+                ConsoleFdB.println("Opération ajoutée à la fin de la gamme.");
+                break;
+            case 5:
+                String refR = ConsoleFdB.entreeString("Référence de la gamme :");
+                atelier.retirerOperationDeLaGamme(refR, ConsoleFdB.entreeString("Référence de l'opération à retirer :"));
+                ConsoleFdB.println("Opération retirée de la gamme.");
+                break;
+            case 6:
+                atelier.supprimerGamme(ConsoleFdB.entreeString("Référence de la gamme à supprimer :"));
+                ConsoleFdB.println("Gamme supprimée.");
+                break;
+            default:
+                ConsoleFdB.println("Choix inconnu.");
         }
     }
 
@@ -532,12 +484,7 @@ public class MenuConsole {
                         Machine machine = lireMachine();
                         boolean seulementDispos = ConsoleFdB.entreeBooleanON("Seulement les opérateurs disponibles ? (O/N)");
                         List<Operateur> operateurs = Recherches.operateursPour(machine, atelier.getOperateurs(), seulementDispos);
-                        if (operateurs.isEmpty()) {
-                            ConsoleFdB.println("  Aucun opérateur.");
-                        }
-                        for (Operateur o : operateurs) {
-                            ConsoleFdB.println("  " + decrire(o));
-                        }
+                        afficherListe(operateurs, this::decrire, "  Aucun opérateur.");
                         break;
                     case 3:
                         afficherProduits(Recherches.rechercherProduits(atelier.getProduits(),
@@ -594,12 +541,7 @@ public class MenuConsole {
             try {
                 switch (choix) {
                     case 1:
-                        for (EvenementMachine e : atelier.getEvenements()) {
-                            ConsoleFdB.println("  " + decrire(e));
-                        }
-                        if (atelier.getEvenements().isEmpty()) {
-                            ConsoleFdB.println("  (journal vide)");
-                        }
+                        afficherListe(atelier.getEvenements(), this::decrire, "  (journal vide)");
                         break;
                     case 2:
                         if (!utilisateur.peutModifier()) {
@@ -717,18 +659,25 @@ public class MenuConsole {
         return m;
     }
 
+    private <T> void afficherListe(List<T> elements, Function<T, String> description, String messageVide) {
+        if (elements.isEmpty()) {
+            ConsoleFdB.println(messageVide);
+        }
+        for (T element : elements) {
+            ConsoleFdB.println("  " + description.apply(element));
+        }
+    }
+
     private void afficherMachines(List<Machine> machines, String messageVide) {
-        if (machines.isEmpty()) ConsoleFdB.println(messageVide);
-        for (Machine m : machines) ConsoleFdB.println("  " + decrire(m));
+        afficherListe(machines, this::decrire, messageVide);
     }
 
     private void afficherProduits(List<Produit> produits) {
-        if (produits.isEmpty()) {
-            ConsoleFdB.println("  Aucun produit trouvé.");
-        }
-        for (Produit p : produits) {
-            ConsoleFdB.println("  " + p.getCodeProduit() + " : " + p.getDproduit());
-        }
+        afficherListe(produits, this::decrire, "  Aucun produit trouvé.");
+    }
+
+    private String decrire(Produit p) {
+        return p.getCodeProduit() + " : " + p.getDproduit();
     }
 
     private String decrire(Machine m) {
@@ -736,22 +685,18 @@ public class MenuConsole {
                 m.getRefMachine(), m.getdMachine(), m.getType(), m.getCout(), m.getX(), m.getY(), m.getEtat());
     }
 
+    private String referencesMachines(List<Machine> machines) {
+        return machines.stream().map(Machine::getRefMachine).collect(Collectors.joining(" "));
+    }
+
     private String decrire(Poste p) {
-        StringBuilder machines = new StringBuilder();
-        for (Machine m : p.getListeMachines()) {
-            machines.append(m.getRefMachine()).append(" ");
-        }
         return String.format(Locale.FRANCE, "%s (%s) : machines %s, %.2f €/h",
-                p.getRefPoste(), p.getdPoste(), machines.toString().trim(), p.getCoutHoraire());
+                p.getRefPoste(), p.getdPoste(), referencesMachines(p.getListeMachines()), p.getCoutHoraire());
     }
 
     private String decrire(Operateur o) {
-        StringBuilder machines = new StringBuilder();
-        for (Machine m : o.getMachinesCompetentes()) {
-            machines.append(m.getRefMachine()).append(" ");
-        }
         return o.getCode() + " " + o.getPrenom() + " " + o.getNom() + ", état " + o.getEtat()
-                + ", sait utiliser : " + machines.toString().trim();
+                + ", sait utiliser : " + referencesMachines(o.getMachinesCompetentes());
     }
 
     private String decrire(Operation op) {
@@ -760,13 +705,8 @@ public class MenuConsole {
     }
 
     private String decrire(Gamme g) {
-        StringBuilder ops = new StringBuilder();
-        for (Operation op : g.getListeOperations()) {
-            if (ops.length() > 0) {
-                ops.append(" -> ");
-            }
-            ops.append(op.getRefOperation());
-        }
+        String ops = g.getListeOperations().stream()
+                .map(Operation::getRefOperation).collect(Collectors.joining(" -> "));
         return String.format(Locale.FRANCE, "%s (produit %s) : %s | coût %.2f €, durée %.2f h",
                 g.getRefGamme(), g.getProduit().getCodeProduit(), ops, g.coutGamme(), g.dureeGamme());
     }

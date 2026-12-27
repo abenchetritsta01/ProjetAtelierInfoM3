@@ -28,7 +28,9 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
-import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.List;
 
 public class AnalyseFiabilite {
@@ -55,45 +57,39 @@ public class AnalyseFiabilite {
         LocalDateTime finPeriode = fin.atTime(FERMETURE);
         List<ResultatFiabilite> resultats = new ArrayList<>();
 
-        for (String ref : refsMachines) {
-
-            // 1) TOUS les événements de cette machine (même hors période : un arrêt peut être à cheval)
-            List<EvenementMachine> evts = new ArrayList<>();
-            for (EvenementMachine e : evenements) {
-                if (e.getRefMachine().equals(ref)) {
-                    evts.add(e);
-                }
-            }
-            // 2) Dans l'ordre chronologique
-            Collections.sort(evts);
-
-            // 3) On additionne la part de chaque arrêt (d'un ARRET jusqu'au DEMARRAGE suivant) qui tombe dans la période
-            long minutesArret = 0;
-            LocalDateTime debutArret = null;     // null = la machine tourne
-
-            for (EvenementMachine e : evts) {
-                if (e.getType() == TypeEvenement.ARRET && debutArret == null) {
-                    debutArret = e.getDateHeure();                                   // début d'un arrêt
-                } else if (e.getType() == TypeEvenement.DEMARRAGE && debutArret != null) {
-                    minutesArret += minutesDansPeriode(debutArret, e.getDateHeure(), debutPeriode, finPeriode);
-                    debutArret = null;                                               // fin d'un arrêt
-                }
-            }
-            if (debutArret != null) {
-                // Arrêt jamais terminé : on le compte jusqu'à la fin de la période
-                minutesArret += minutesDansPeriode(debutArret, finPeriode, debutPeriode, finPeriode);
-            }
-
-            // 4) La fiabilité : part du temps pendant laquelle la machine a tourné
-            double fiabilite = 1.0 - (double) minutesArret / minutesObservation;
-            if (fiabilite < 0) {
-                fiabilite = 0;
-            }
-            resultats.add(new ResultatFiabilite(ref, minutesArret, fiabilite));
+        // Un arrêt peut commencer avant la période. Conserver tout le journal par machine.
+        Map<String, List<EvenementMachine>> journal = new HashMap<>();
+        for (EvenementMachine e : evenements) {
+            journal.computeIfAbsent(e.getRefMachine(), ref -> new ArrayList<>()).add(e);
         }
 
+        for (String ref : refsMachines) {
+            List<EvenementMachine> historique = journal.get(ref);
+            long arret = historique == null ? 0 : minutesArret(historique, debutPeriode, finPeriode);
+            double fiabilite = Math.max(0, 1.0 - (double) arret / minutesObservation);
+            resultats.add(new ResultatFiabilite(ref, arret, fiabilite));
+        }
         trierParFiabiliteDecroissante(resultats);
         return resultats;
+    }
+
+    // La liste est une copie locale. Le journal de l'atelier garde son ordre initial.
+    private static long minutesArret(List<EvenementMachine> historique,
+                                     LocalDateTime debut, LocalDateTime fin) {
+        historique.sort(Comparator.naturalOrder());
+        long total = 0;
+        LocalDateTime arret = null;
+        for (EvenementMachine e : historique) {
+            if (e.getType() == TypeEvenement.ARRET && arret == null) {
+                arret = e.getDateHeure();
+            } else if (e.getType() == TypeEvenement.DEMARRAGE && arret != null) {
+                total += minutesDansPeriode(arret, e.getDateHeure(), debut, fin);
+                arret = null;
+            }
+        }
+        // Un arrêt sans redémarrage se prolonge jusqu'à la fin de la période.
+        if (arret != null) total += minutesDansPeriode(arret, fin, debut, fin);
+        return total;
     }
 
     // La fiabilité sur un mois entier (mois de 1 à 12)
@@ -124,20 +120,9 @@ public class AnalyseFiabilite {
         return minutesOuvertes(de, jusqua);
     }
 
-    // Tri à bulles : on échange deux voisins tant que le premier est moins fiable que le second
+    // En cas d'égalité, conserver l'ordre initial des machines.
     public static void trierParFiabiliteDecroissante(List<ResultatFiabilite> liste) {
-        boolean echange = true;
-        while (echange) {
-            echange = false;
-            for (int i = 0; i < liste.size() - 1; i++) {
-                if (liste.get(i).getFiabilite() < liste.get(i + 1).getFiabilite()) {
-                    ResultatFiabilite temp = liste.get(i);
-                    liste.set(i, liste.get(i + 1));
-                    liste.set(i + 1, temp);
-                    echange = true;
-                }
-            }
-        }
+        liste.sort(Comparator.comparingDouble(ResultatFiabilite::getFiabilite).reversed());
     }
 
     /** Nombre de minutes entre a et b qui tombent dans les heures d'ouverture (06h-20h). */
