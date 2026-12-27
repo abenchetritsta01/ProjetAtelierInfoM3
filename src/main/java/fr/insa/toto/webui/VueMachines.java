@@ -35,6 +35,12 @@ public class VueMachines extends VerticalLayout {
     private final ComboBox<EtatMachine> cbEtat = new ComboBox<>("État");
     private final VerticalLayout form = new VerticalLayout();
 
+    private java.util.function.BiConsumer<String, EtatMachine> suivi = (ref, etat) -> {};
+
+    void suivreEtats(java.util.function.BiConsumer<String, EtatMachine> suivi) {
+        this.suivi = suivi;
+    }
+
     public VueMachines(Atelier atelier) {
         this.atelier = atelier;
         this.setWidthFull();
@@ -133,6 +139,7 @@ public class VueMachines extends VerticalLayout {
             try (Connection con = ConnectionPool.getConnection()) {
                 m.saveInDB(con);
             }
+            suivi.accept(m.getRefMachine(), m.getEtat());
 
             rafraichir();
             viderFormulaire();
@@ -166,6 +173,7 @@ public class VueMachines extends VerticalLayout {
                 m.setEtat(cbEtat.getValue());
                 m.updateInDB(con);
             }
+            suivi.accept(m.getRefMachine(), m.getEtat());
 
             rafraichir();
             Notification.show("Machine modifiée en BDD !");
@@ -185,6 +193,7 @@ public class VueMachines extends VerticalLayout {
             try (Connection con = ConnectionPool.getConnection()) {
                 m.deleteInDB(con);
             }
+            suivi.accept(m.getRefMachine(), null);
 
             rafraichir();
             viderFormulaire();

@@ -53,6 +53,7 @@ public class VuePrincipale extends AppLayout {
         this.vueOperations = new VueOperations(atelier);
         this.vueTypesOperations = new VueTypesOperations(atelier);
         this.vueMachines = new VueMachines(atelier);
+        this.vueMachines.suivreEtats(vueAccueil::noterEtat);
         this.vuePostes = new VuePostes(atelier);
         this.vueOperateurs = new VueOperateurs(atelier);
         this.vueRequetes = new VueRequetes(atelier);
@@ -248,6 +249,7 @@ public class VuePrincipale extends AppLayout {
         vueMachines.setLectureSeule(!admin);
         vuePostes.setLectureSeule(!admin);
         vueOperateurs.setLectureSeule(!admin);
+        vueRequetes.setLectureSeule(!admin);
     }
 
     private void afficherVue(Component vue) {

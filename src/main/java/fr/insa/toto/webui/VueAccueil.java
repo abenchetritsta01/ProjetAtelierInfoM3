@@ -56,6 +56,11 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.Duration;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -103,6 +108,10 @@ public class VueAccueil extends VerticalLayout {
     private final Span resRemplacements = new Span("Sélectionnez une machine.");
 
     private final Grid<Machine> gridCritiques = new Grid<>(Machine.class, false);
+
+    // Suivi local de cette vue, sans partager les données entre utilisateurs.
+    private final Map<String, TreeMap<LocalDateTime, Boolean>> historique = new HashMap<>();
+    private final Span bilan = new Span();
 
     // Composants Fiabilité
     private final DatePicker dpDebut = new DatePicker("Date de début");
@@ -275,7 +284,7 @@ public class VueAccueil extends VerticalLayout {
         H3 titreFiab = new H3("Analyse de fiabilité des machines");
         titreFiab.getStyle().set("margin", "12px 0 0 0");
 
-        Span info = new Span("Calculée sur les heures d'ouverture (06h00 - 20h00), classée par fiabilité décroissante.");
+        Span info = new Span("Suivi local de 6 h à 20 h depuis l’ouverture de cette page. Un rechargement efface le suivi.");
         info.getStyle().set("color", "var(--lumo-secondary-text-color)").set("font-size", "0.9rem");
 
         LocalDate aujourdHui = LocalDate.now();
@@ -296,29 +305,75 @@ public class VueAccueil extends VerticalLayout {
         gridFiabilite.setAllRowsVisible(true);
         gridFiabilite.setWidthFull();
 
-        VerticalLayout container = new VerticalLayout(titreFiab, info, filtres, gridFiabilite);
+        VerticalLayout container = new VerticalLayout(titreFiab, info, filtres, bilan, gridFiabilite);
         container.setPadding(false);
         container.setSpacing(true);
         container.setWidthFull();
         return container;
     }
 
+    private static boolean arretee(EtatMachine etat) {
+        return etat == EtatMachine.PANNE || etat == EtatMachine.MAINTENANCE;
+    }
+
+    void noterEtat(String ref, EtatMachine etat) {
+        if (etat == null) {
+            historique.remove(ref);
+            return;
+        }
+        var etats = historique.computeIfAbsent(ref, cle -> new TreeMap<>());
+        if (etats.isEmpty() || etats.lastEntry().getValue() != arretee(etat)) {
+            etats.put(LocalDateTime.now(), arretee(etat));
+        }
+    }
+
+    // Conserver les fractions de minute pour les arrêts courts.
+    private static long millisecondesOuvertes(LocalDateTime debut, LocalDateTime fin) {
+        long total = 0;
+        for (LocalDate jour = debut.toLocalDate(); !jour.isAfter(fin.toLocalDate()); jour = jour.plusDays(1)) {
+            LocalDateTime a = jour.atTime(AnalyseFiabilite.OUVERTURE);
+            LocalDateTime b = jour.atTime(AnalyseFiabilite.FERMETURE);
+            if (a.isBefore(debut)) a = debut;
+            if (b.isAfter(fin)) b = fin;
+            if (a.isBefore(b)) total += Duration.between(a, b).toMillis();
+        }
+        return total;
+    }
+
     private void calculerFiabilite() {
         LocalDate debut = dpDebut.getValue();
         LocalDate fin = dpFin.getValue();
-        if (debut == null || fin == null) {
-            Notification.show("Veuillez sélectionner une date de début et une date de fin.", 3000, Notification.Position.MIDDLE);
+        gridFiabilite.setItems(List.<ResultatFiabilite>of());
+        if (debut == null || fin == null || fin.isBefore(debut)) {
+            bilan.setText("Sélectionnez une période valide.");
             return;
         }
-        try {
-            List<String> refs = toutesMachines.stream()
-                    .map(Machine::getRefMachine)
-                    .collect(Collectors.toList());
-            List<ResultatFiabilite> res = AnalyseFiabilite.calculer(refs, atelier.getEvenements(), debut, fin);
-            gridFiabilite.setItems(res);
-        } catch (IllegalArgumentException ex) {
-            Notification.show(ex.getMessage(), 4000, Notification.Position.MIDDLE);
+        LocalDateTime maintenant = LocalDateTime.now();
+        LocalDateTime limite = fin.atTime(AnalyseFiabilite.FERMETURE);
+        if (limite.isAfter(maintenant)) limite = maintenant;
+        List<ResultatFiabilite> res = new ArrayList<>();
+        for (Machine m : toutesMachines) {
+            var etats = historique.get(m.getRefMachine());
+            if (etats == null) continue;
+            LocalDateTime depuis = debut.atTime(AnalyseFiabilite.OUVERTURE);
+            if (depuis.isBefore(etats.firstKey())) depuis = etats.firstKey();
+            if (!depuis.isBefore(limite)) continue;
+            long total = millisecondesOuvertes(depuis, limite);
+            if (total == 0) continue;
+            long arret = 0;
+            for (var entree : etats.entrySet()) {
+                if (!entree.getValue() || !entree.getKey().isBefore(limite)) continue;
+                LocalDateTime a = entree.getKey().isBefore(depuis) ? depuis : entree.getKey();
+                LocalDateTime b = etats.higherKey(entree.getKey());
+                if (b == null || b.isAfter(limite)) b = limite;
+                if (a.isBefore(b)) arret += millisecondesOuvertes(a, b);
+            }
+            res.add(new ResultatFiabilite(m.getRefMachine(), arret / 60000, 1.0 - (double) arret / total));
         }
+        AnalyseFiabilite.trierParFiabiliteDecroissante(res);
+        gridFiabilite.setItems(res);
+        bilan.setText(res.isEmpty() ? "Fiabilité indisponible : aucune durée observée sur cette période."
+                : "Estimation sur le temps observé dans cet onglet. Arrêts affichés en minutes entières.");
     }
 
     private void mettreAJourMeilleuresGammes(Produit produit) {
@@ -418,6 +473,15 @@ public class VueAccueil extends VerticalLayout {
             nbOperateurs.setText(String.valueOf(compterTable(con, "Operateur")));
 
             toutesMachines = chargerMachines(con);
+            historique.keySet().retainAll(toutesMachines.stream().map(Machine::getRefMachine).toList());
+            for (Machine m : toutesMachines) {
+                // Si une autre session a changé l’état, l’heure du changement est inconnue.
+                var etats = historique.get(m.getRefMachine());
+                if (etats != null && etats.lastEntry().getValue() != arretee(m.getEtat())) {
+                    historique.remove(m.getRefMachine());
+                }
+                noterEtat(m.getRefMachine(), m.getEtat());
+            }
             List<Operateur> operateurs = chargerOperateurs(con);
             toutesOperations = chargerOperations(con);
             tousProduits = chargerProduits(con);
@@ -455,6 +519,9 @@ public class VueAccueil extends VerticalLayout {
             gridCritiques.setItems(Recherches.machinesCritiques(toutesMachines, toutesOperations));
             calculerFiabilite();
         } catch (SQLException ex) {
+            historique.clear();
+            gridFiabilite.setItems(List.<ResultatFiabilite>of());
+            bilan.setText("Suivi indisponible.");
             nbProduits.setText("-");
             nbGammes.setText("-");
             nbOperations.setText("-");

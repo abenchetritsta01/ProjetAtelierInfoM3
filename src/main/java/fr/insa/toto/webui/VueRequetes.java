@@ -61,6 +61,7 @@ public class VueRequetes extends VerticalLayout {
     private final Atelier atelier;
     private final VerticalLayout contenuOnglet = new VerticalLayout();
     private final Tabs tabs;
+    private boolean lectureSeule = true;
     private final Tab tab1 = new Tab("1. Produits");
     private final Tab tab2 = new Tab("2. Coût gamme");
     private final Tab tab3 = new Tab("3. Durée gamme");
@@ -77,6 +78,7 @@ public class VueRequetes extends VerticalLayout {
         H2 titre = new H2("Requêtes métier");
 
         tabs = new Tabs(tab1, tab2, tab3, tab4, tab5, tab6);
+        tab5.setVisible(false);
         tabs.setWidthFull();
 
         contenuOnglet.setSizeFull();
@@ -101,11 +103,19 @@ public class VueRequetes extends VerticalLayout {
             contenuOnglet.add(creerOngletDureeGamme());
         } else if (selected == tab4) {
             contenuOnglet.add(creerOngletMachinesPourOp());
-        } else if (selected == tab5) {
+        } else if (selected == tab5 && !lectureSeule) {
             contenuOnglet.add(creerOngletCreerPoste());
         } else if (selected == tab6) {
             contenuOnglet.add(creerOngletOperateursPourMachine());
         }
+    }
+
+    public void setLectureSeule(boolean lectureSeule) {
+        this.lectureSeule = lectureSeule;
+        if (lectureSeule && tabs.getSelectedTab() == tab5) {
+            tabs.setSelectedTab(tab1);
+        }
+        tab5.setVisible(!lectureSeule);
     }
 
     public void rafraichir() {
@@ -355,6 +365,7 @@ public class VueRequetes extends VerticalLayout {
         listeMachines.setMaxHeight("220px");
 
         Button btnCreer = new Button("Créer le poste", e -> {
+            if (lectureSeule) return;
             String ref = champRef.getValue().trim();
             String des = champDes.getValue().trim();
             Set<Machine> choisies = listeMachines.getSelectedItems();
