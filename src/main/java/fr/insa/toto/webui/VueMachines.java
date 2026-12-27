@@ -1,4 +1,5 @@
 package fr.insa.toto.webui;
+
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.checkbox.Checkbox;
 import com.vaadin.flow.component.combobox.ComboBox;
@@ -25,7 +26,6 @@ public class VueMachines extends VerticalLayout {
     private final Atelier atelier;
     private final Grid<Machine> grid = new Grid<>(Machine.class, false);
     private final Checkbox filtreDisponibles = new Checkbox("Afficher uniquement les machines disponibles");
-
     private final TextField tfRef = new TextField("Référence");
     private final TextField tfDesignation = new TextField("Désignation");
     private final TextField tfType = new TextField("Type");
@@ -33,6 +33,7 @@ public class VueMachines extends VerticalLayout {
     private final NumberField nfX = new NumberField("Position X");
     private final NumberField nfY = new NumberField("Position Y");
     private final ComboBox<EtatMachine> cbEtat = new ComboBox<>("État");
+    private final VerticalLayout form = new VerticalLayout();
 
     public VueMachines(Atelier atelier) {
         this.atelier = atelier;
@@ -77,8 +78,10 @@ public class VueMachines extends VerticalLayout {
         });
 
         HorizontalLayout boutons = new HorizontalLayout(btnAjouter, btnModifier, btnSupprimer, btnVider);
+        form.setPadding(false);
+        form.add(ligne1, ligne2, boutons);
 
-        this.add(filtreDisponibles, grid, ligne1, ligne2, boutons);
+        this.add(filtreDisponibles, grid, form);
         rafraichir();
     }
 
@@ -233,5 +236,9 @@ public class VueMachines extends VerticalLayout {
                     .collect(Collectors.toList());
         }
         grid.setItems(liste);
+    }
+
+    public void setLectureSeule(boolean lectureSeule) {
+        form.setVisible(!lectureSeule);
     }
 }

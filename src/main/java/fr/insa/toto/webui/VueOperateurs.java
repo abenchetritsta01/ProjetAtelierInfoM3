@@ -52,6 +52,7 @@ public class VueOperateurs extends VerticalLayout {
     private final TextField tfPrenom = new TextField("Prénom");
     private final ComboBox<EtatOperateur> cbEtat = new ComboBox<>("État");
     private final MultiSelectComboBox<Machine> mscCompetences = new MultiSelectComboBox<>("Machines compétentes");
+    private final VerticalLayout form = new VerticalLayout();
 
     public VueOperateurs(Atelier atelier) {
         this.atelier = atelier;
@@ -101,8 +102,10 @@ public class VueOperateurs extends VerticalLayout {
         });
 
         HorizontalLayout boutons = new HorizontalLayout(btnAjouter, btnModifier, btnSupprimer, btnVider);
+        form.setPadding(false);
+        form.add(ligne1, ligne2, boutons);
 
-        this.add(filtreMachine, grid, ligne1, ligne2, boutons);
+        this.add(filtreMachine, grid, form);
         rafraichir();
     }
 
@@ -249,5 +252,9 @@ public class VueOperateurs extends VerticalLayout {
                     .collect(Collectors.toList());
         }
         grid.setItems(liste);
+    }
+
+    public void setLectureSeule(boolean lectureSeule) {
+        form.setVisible(!lectureSeule);
     }
 }

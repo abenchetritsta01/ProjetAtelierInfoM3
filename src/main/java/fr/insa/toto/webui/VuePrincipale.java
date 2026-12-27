@@ -8,15 +8,19 @@ import com.vaadin.flow.component.applayout.AppLayout;
 import com.vaadin.flow.component.applayout.DrawerToggle;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
+import com.vaadin.flow.component.combobox.ComboBox;
+import com.vaadin.flow.component.dialog.Dialog;
 import com.vaadin.flow.component.html.H1;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.icon.VaadinIcon;
+import com.vaadin.flow.component.notification.Notification;
 import com.vaadin.flow.component.orderedlayout.FlexComponent.Alignment;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.router.Route;
 import fr.insa.beuvron.utils.database.ConnectionPool;
 import fr.insa.toto.model.Atelier;
+import fr.insa.toto.model.Utilisateur;
 import java.sql.Connection;
 import java.sql.SQLException;
 
@@ -24,8 +28,7 @@ import java.sql.SQLException;
 public class VuePrincipale extends AppLayout {
 
     private final Atelier atelier;
-
-    // Toutes les vues de l'application
+    private Utilisateur utilisateurActuel;
     private final VueAccueil vueAccueil;
     private final VueProduits vueProduits;
     private final VueGammes vueGammes;
@@ -36,6 +39,7 @@ public class VuePrincipale extends AppLayout {
     private final VueOperateurs vueOperateurs;
     private final VueRequetes vueRequetes;
 
+    private final Span badgeProfil = new Span();
     private Button boutonActif = null;
 
     public VuePrincipale() {
@@ -59,6 +63,9 @@ public class VuePrincipale extends AppLayout {
 
         // 4. Vue affichée au démarrage
         setContent(vueAccueil);
+
+        // 5. Fenêtre de choix du profil (Admin / Lecture seule)
+        ouvrirDialogConnexion();
     }
 
     private Atelier chargerAtelier() {
@@ -82,6 +89,8 @@ public class VuePrincipale extends AppLayout {
                 .set("margin", "0")
                 .set("font-weight", "700");
 
+        badgeProfil.getStyle().set("margin-left", "12px");
+
         Span badgeBdd = new Span();
         try (Connection con = ConnectionPool.getConnection()) {
             badgeBdd.setText("● MySQL connecté");
@@ -92,7 +101,10 @@ public class VuePrincipale extends AppLayout {
         }
         badgeBdd.getStyle().set("margin-left", "auto");
 
-        HorizontalLayout header = new HorizontalLayout(toggle, titre, badgeBdd);
+        Button btnProfil = new Button("Changer de profil", e -> ouvrirDialogConnexion());
+        btnProfil.addThemeVariants(ButtonVariant.LUMO_TERTIARY_INLINE);
+
+        HorizontalLayout header = new HorizontalLayout(toggle, titre, badgeProfil, badgeBdd, btnProfil);
         header.setDefaultVerticalComponentAlignment(Alignment.CENTER);
         header.setWidthFull();
         header.getStyle()
@@ -188,6 +200,54 @@ public class VuePrincipale extends AppLayout {
         boutonActif.getStyle()
                 .set("background-color", "var(--lumo-contrast-10pct)")
                 .set("font-weight", "700");
+    }
+
+    private void ouvrirDialogConnexion() {
+        Dialog dialog = new Dialog();
+        dialog.setHeaderTitle("Connexion");
+        dialog.setCloseOnOutsideClick(false);
+        dialog.setCloseOnEsc(false);
+
+        ComboBox<Utilisateur> comboUser = new ComboBox<>("Choisir un profil");
+        comboUser.setItems(
+                new Utilisateur("admin", "Admin", "Atelier", Utilisateur.Profil.ADMINISTRATEUR),
+                new Utilisateur("user", "Invite", "Lecture", Utilisateur.Profil.STANDARD)
+        );
+        comboUser.setItemLabelGenerator(u ->
+                u.prenom() + " " + u.nom() + " (" + u.profil() + ")"
+        );
+        comboUser.setWidthFull();
+
+        Button btnValider = new Button("Accéder", e -> {
+            if (comboUser.getValue() == null) {
+                Notification.show("Veuillez sélectionner un profil.");
+                return;
+            }
+            appliquerUtilisateur(comboUser.getValue());
+            dialog.close();
+        });
+        btnValider.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+
+        dialog.add(comboUser);
+        dialog.getFooter().add(btnValider);
+        dialog.open();
+    }
+
+    private void appliquerUtilisateur(Utilisateur u) {
+        this.utilisateurActuel = u;
+        boolean admin = u.peutModifier();
+
+        badgeProfil.setText(admin ? "Admin" : "Lecture seule");
+        badgeProfil.getElement().getThemeList().clear();
+        badgeProfil.getElement().getThemeList().add(admin ? "badge contrast" : "badge");
+
+        vueAccueil.setLectureSeule(!admin);
+        vueProduits.setLectureSeule(!admin);
+        vueGammes.setLectureSeule(!admin);
+        vueOperations.setLectureSeule(!admin);
+        vueMachines.setLectureSeule(!admin);
+        vuePostes.setLectureSeule(!admin);
+        vueOperateurs.setLectureSeule(!admin);
     }
 
     private void afficherVue(Component vue) {

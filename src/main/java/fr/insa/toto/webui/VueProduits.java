@@ -52,6 +52,7 @@ public class VueProduits extends VerticalLayout {
     private final TextField champCode = new TextField("Code produit");
     private final TextField champDesignation = new TextField("Désignation");
     private Produit produitSelectionne = null;
+    private final HorizontalLayout form = new HorizontalLayout();
 
     public VueProduits(Atelier atelier) {
         this.atelier = atelier;
@@ -100,7 +101,7 @@ public class VueProduits extends VerticalLayout {
             produitSelectionne = null;
         });
 
-        HorizontalLayout form = new HorizontalLayout(champCode, champDesignation, btnAjouter, btnModifier, btnSupprimer, btnVider);
+        form.add(champCode, champDesignation, btnAjouter, btnModifier, btnSupprimer, btnVider);
         form.setDefaultVerticalComponentAlignment(Alignment.END);
         form.setWidthFull();
         form.setPadding(true);
@@ -206,4 +207,7 @@ public class VueProduits extends VerticalLayout {
         dialog.getFooter().add(annuler, confirmer);
         dialog.open();
     }
+    public void setLectureSeule(boolean lectureSeule) {
+    form.setVisible(!lectureSeule);
+}
 }

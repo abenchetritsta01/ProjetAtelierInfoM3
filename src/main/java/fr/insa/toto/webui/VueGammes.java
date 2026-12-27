@@ -58,6 +58,7 @@ public class VueGammes extends VerticalLayout {
     private final MultiSelectComboBox<Operation> mscOperations = new MultiSelectComboBox<>("Opérations de la gamme");
     private Gamme gammeSelectionnee = null;
     private List<Gamme> toutesGammes = new ArrayList<>();
+    private final VerticalLayout form = new VerticalLayout();
 
     public VueGammes(Atelier atelier) {
         this.atelier = atelier;
@@ -126,7 +127,7 @@ public class VueGammes extends VerticalLayout {
 
         HorizontalLayout ligneBoutons = new HorizontalLayout(btnAjouter, btnModifier, btnSupprimer, btnVider);
 
-        VerticalLayout form = new VerticalLayout(ligneChamps, ligneBoutons);
+        form.add(ligneChamps, ligneBoutons);
         form.setWidthFull();
         form.setSpacing(true);
         form.setPadding(true);
@@ -284,4 +285,7 @@ public class VueGammes extends VerticalLayout {
         dialog.getFooter().add(annuler, confirmer);
         dialog.open();
     }
+    public void setLectureSeule(boolean lectureSeule) {
+    form.setVisible(!lectureSeule);
+}
 }

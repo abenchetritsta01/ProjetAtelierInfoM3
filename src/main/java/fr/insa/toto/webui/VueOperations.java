@@ -59,6 +59,7 @@ public class VueOperations extends VerticalLayout {
     private final TextField champType = new TextField("Type (ex: Découpe)");
     private final NumberField champDuree = new NumberField("Durée (heures)");
     private final ComboBox<Equipement> champEquipement = new ComboBox<>("Équipement");
+    private final VerticalLayout form = new VerticalLayout();
 
     private Operation operationSelectionnee = null;
 
@@ -127,7 +128,7 @@ public class VueOperations extends VerticalLayout {
         ligneChamps.setWidthFull();
         HorizontalLayout ligneBoutons = new HorizontalLayout(btnAjouter, btnModifier, btnSupprimer, btnVider);
 
-        VerticalLayout form = new VerticalLayout(ligneChamps, ligneBoutons);
+        form.add(ligneChamps, ligneBoutons);
         form.setWidthFull();
         form.setSpacing(true);
         form.setPadding(true);
@@ -281,4 +282,9 @@ public class VueOperations extends VerticalLayout {
         dialog.getFooter().add(new Button("Annuler", e -> dialog.close()), confirmer);
         dialog.open();
     }
+
+    public void setLectureSeule(boolean lectureSeule) {
+        form.setVisible(!lectureSeule);
+        }
 }
+        

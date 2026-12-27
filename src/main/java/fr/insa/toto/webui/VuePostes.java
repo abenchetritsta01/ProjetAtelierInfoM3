@@ -17,7 +17,6 @@ You should have received a copy of the GNU General Public License
 along with CoursBeuvron.  If not, see <http://www.gnu.org/licenses/>.
  */
 package fr.insa.toto.webui;
-
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.combobox.MultiSelectComboBox;
 import com.vaadin.flow.component.grid.Grid;
@@ -44,10 +43,10 @@ public class VuePostes extends VerticalLayout {
     private final Atelier atelier;
     private final Grid<Poste> grid = new Grid<>(Poste.class, false);
     private final TextField tfFiltre = new TextField("Filtrer par référence ou désignation");
-
     private final TextField tfRef = new TextField("Référence");
     private final TextField tfDesignation = new TextField("Désignation");
     private final MultiSelectComboBox<Machine> mscMachines = new MultiSelectComboBox<>("Machines du poste");
+    private final VerticalLayout form = new VerticalLayout();
 
     public VuePostes(Atelier atelier) {
         this.atelier = atelier;
@@ -92,8 +91,10 @@ public class VuePostes extends VerticalLayout {
         });
 
         HorizontalLayout boutons = new HorizontalLayout(btnAjouter, btnModifier, btnSupprimer, btnVider);
+        form.setPadding(false);
+        form.add(ligne1, ligne2, boutons);
 
-        this.add(tfFiltre, grid, ligne1, ligne2, boutons);
+        this.add(tfFiltre, grid, form);
         rafraichir();
     }
 
@@ -192,8 +193,7 @@ public class VuePostes extends VerticalLayout {
         tfDesignation.clear();
         mscMachines.clear();
     }
-
-    public void rafraichir() {
+public void rafraichir() {
         List<Machine> machines = new ArrayList<>();
         List<Poste> liste = new ArrayList<>();
 
@@ -244,5 +244,9 @@ public class VuePostes extends VerticalLayout {
                     .collect(Collectors.toList());
         }
         grid.setItems(liste);
+    }
+
+    public void setLectureSeule(boolean lectureSeule) {
+        form.setVisible(!lectureSeule);
     }
 }
