@@ -39,17 +39,17 @@ public class Operation {
 
     // Ancien constructeur (sans type) : conservé pour ne rien casser
     public Operation(String refOperation, String dOperation,
-                     Equipement equipement, float dureeOpreration) {
+                     Equipement equipement, float dureeOperation) {
         this.refOperation = refOperation;
         this.dOperation = dOperation;
         this.equipement = equipement;
-        this.dureeOperation = dureeOpreration;
+        this.dureeOperation = dureeOperation;
     }
 
     // Nouveau constructeur, avec le type d'opération
     public Operation(String refOperation, String dOperation, String type,
-                     Equipement equipement, float dureeOpreration) {
-        this(refOperation, dOperation, equipement, dureeOpreration);
+                     Equipement equipement, float dureeOperation) {
+        this(refOperation, dOperation, equipement, dureeOperation);
         this.type = type;
     }
 
@@ -103,8 +103,8 @@ public class Operation {
         return dureeOperation;
     }
 
-    public void setDureeOperation(float dureeOpreration) {
-        this.dureeOperation = dureeOpreration;
+    public void setDureeOperation(float dureeOperation) {
+        this.dureeOperation = dureeOperation;
     }
     // ajout de l'opération
     public void saveInDB(Connection con) throws SQLException {
