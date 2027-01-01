@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
+
 public class VueMachines extends VerticalLayout {
 
     private final Atelier atelier;
@@ -137,7 +138,9 @@ public class VueMachines extends VerticalLayout {
             );
 
             try (Connection con = ConnectionPool.getConnection()) {
+                con.setAutoCommit(false);
                 m.saveInDB(con);
+                con.commit();
             }
             suivi.accept(m.getRefMachine(), m.getEtat());
 
@@ -162,6 +165,8 @@ public class VueMachines extends VerticalLayout {
             float y = nfY.getValue() != null ? nfY.getValue().floatValue() : 0f;
 
             try (Connection con = ConnectionPool.getConnection()) {
+                con.setAutoCommit(false);
+
                 if (!tfType.getValue().trim().equalsIgnoreCase(m.getType())) {
                     verifierChangementType(con, m.getRefMachine(), tfType.getValue().trim());
                 }
@@ -172,6 +177,8 @@ public class VueMachines extends VerticalLayout {
                 m.setY(y);
                 m.setEtat(cbEtat.getValue());
                 m.updateInDB(con);
+
+                con.commit();
             }
             suivi.accept(m.getRefMachine(), m.getEtat());
 

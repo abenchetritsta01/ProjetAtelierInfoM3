@@ -342,8 +342,14 @@ public class VueRequetes extends VerticalLayout {
                 grid.setItems();
                 return;
             }
-            List<Machine> dispos = Recherches.machinesDisponibles(op, chargerMachines());
-            grid.setItems(dispos);
+            try (Connection con = ConnectionPool.getConnection()) {
+                List<Machine> dispos = Recherches.machinesDisponibles(
+                        con, op, atelier.getIdAtelier());
+                grid.setItems(dispos);
+            } catch (SQLException ex) {
+                grid.setItems();
+                Notification.show("Erreur BDD : " + ex.getMessage());
+            }
         });
 
         layout.add(comboOp, grid);

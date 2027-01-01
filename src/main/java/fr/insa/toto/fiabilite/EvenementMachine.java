@@ -23,6 +23,9 @@ package fr.insa.toto.fiabilite;
  * @author Anne-Rose
  */
 import java.time.LocalDateTime;
+import java.sql.*;
+import java.util.ArrayList;
+import java.util.List;
 
 // Un événement du carnet de maintenance : un arrêt ou un redémarrage d'une machine.
 // Comparable : permet de trier les événements par date avec Collections.sort(...)
@@ -67,6 +70,45 @@ public class EvenementMachine implements Comparable<EvenementMachine> {
 
     public String getCause() {
         return cause;
+    }
+    
+    // sauvegarde d'un événement
+    public void saveInDB(Connection con) throws SQLException {
+        try (PreparedStatement pst = con.prepareStatement(
+                "INSERT INTO EvenementMachine "
+                + "(RefMachine, DateHeure, Type, RefOperateur, Cause) "
+                + "VALUES (?, ?, ?, ?, ?)")) {
+
+            pst.setString(1, refMachine);
+            pst.setTimestamp(2, Timestamp.valueOf(dateHeure));
+            pst.setString(3, type.name());
+            pst.setString(4, refOperateur);
+            pst.setString(5, cause);
+            pst.executeUpdate();
+        }
+    }
+
+    // récupération de l'historique
+    public static List<EvenementMachine> findAll(Connection con)
+            throws SQLException {
+
+        List<EvenementMachine> resultat = new ArrayList<>();
+
+        try (PreparedStatement pst = con.prepareStatement(
+                "SELECT * FROM EvenementMachine ORDER BY DateHeure, idEvenement");
+             ResultSet rs = pst.executeQuery()) {
+
+            while (rs.next()) {
+                resultat.add(new EvenementMachine(
+                        rs.getString("RefMachine"),
+                        rs.getTimestamp("DateHeure").toLocalDateTime(),
+                        TypeEvenement.valueOf(rs.getString("Type")),
+                        rs.getString("RefOperateur"),
+                        rs.getString("Cause")
+                ));
+            }
+        }
+        return resultat;
     }
 }
 

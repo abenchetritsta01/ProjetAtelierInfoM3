@@ -53,7 +53,6 @@ public class VuePrincipale extends AppLayout {
         this.vueOperations = new VueOperations(atelier);
         this.vueTypesOperations = new VueTypesOperations(atelier);
         this.vueMachines = new VueMachines(atelier);
-        this.vueMachines.suivreEtats(vueAccueil::noterEtat);
         this.vuePostes = new VuePostes(atelier);
         this.vueOperateurs = new VueOperateurs(atelier);
         this.vueRequetes = new VueRequetes(atelier);
@@ -210,10 +209,11 @@ public class VuePrincipale extends AppLayout {
         dialog.setCloseOnEsc(false);
 
         ComboBox<Utilisateur> comboUser = new ComboBox<>("Choisir un profil");
-        comboUser.setItems(
-                new Utilisateur("admin", "Admin", "Atelier", Utilisateur.Profil.ADMINISTRATEUR),
-                new Utilisateur("user", "Invite", "Lecture", Utilisateur.Profil.STANDARD)
-        );
+        try (Connection con = ConnectionPool.getConnection()) {
+            comboUser.setItems(Utilisateur.findAll(con));
+        } catch (SQLException ex) {
+            Notification.show("Erreur BDD : " + ex.getMessage());
+        }
         comboUser.setItemLabelGenerator(u ->
                 u.prenom() + " " + u.nom() + " (" + u.profil() + ")"
         );

@@ -64,6 +64,8 @@ import java.util.TreeMap;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
+import fr.insa.toto.fiabilite.EvenementMachine;
+import fr.insa.toto.fiabilite.TypeEvenement;
 
 public class VueAccueil extends VerticalLayout {
 
@@ -109,7 +111,7 @@ public class VueAccueil extends VerticalLayout {
 
     private final Grid<Machine> gridCritiques = new Grid<>(Machine.class, false);
 
-    // Suivi local de cette vue, sans partager les données entre utilisateurs.
+    // Historique des machines chargé depuis la BDD.
     private final Map<String, TreeMap<LocalDateTime, Boolean>> historique = new HashMap<>();
     private final Span bilan = new Span();
 
@@ -284,7 +286,7 @@ public class VueAccueil extends VerticalLayout {
         H3 titreFiab = new H3("Analyse de fiabilité des machines");
         titreFiab.getStyle().set("margin", "12px 0 0 0");
 
-        Span info = new Span("Suivi local de 6 h à 20 h depuis l’ouverture de cette page. Un rechargement efface le suivi.");
+        Span info = new Span("Suivi des machines de 6 h à 20 h, enregistré en BDD.");
         info.getStyle().set("color", "var(--lumo-secondary-text-color)").set("font-size", "0.9rem");
 
         LocalDate aujourdHui = LocalDate.now();
@@ -312,21 +314,6 @@ public class VueAccueil extends VerticalLayout {
         return container;
     }
 
-    private static boolean arretee(EtatMachine etat) {
-        return etat == EtatMachine.PANNE || etat == EtatMachine.MAINTENANCE;
-    }
-
-    void noterEtat(String ref, EtatMachine etat) {
-        if (etat == null) {
-            historique.remove(ref);
-            return;
-        }
-        var etats = historique.computeIfAbsent(ref, cle -> new TreeMap<>());
-        if (etats.isEmpty() || etats.lastEntry().getValue() != arretee(etat)) {
-            etats.put(LocalDateTime.now(), arretee(etat));
-        }
-    }
-
     // Conserver les fractions de minute pour les arrêts courts.
     private static long millisecondesOuvertes(LocalDateTime debut, LocalDateTime fin) {
         long total = 0;
@@ -346,6 +333,19 @@ public class VueAccueil extends VerticalLayout {
         gridFiabilite.setItems(List.<ResultatFiabilite>of());
         if (debut == null || fin == null || fin.isBefore(debut)) {
             bilan.setText("Sélectionnez une période valide.");
+            return;
+        }
+        try (Connection con = ConnectionPool.getConnection()) {
+            historique.clear();
+
+            for (EvenementMachine e : EvenementMachine.findAll(con)) {
+                historique.computeIfAbsent(e.getRefMachine(),
+                        ref -> new TreeMap<>())
+                        .put(e.getDateHeure(),
+                             e.getType() == TypeEvenement.ARRET);
+            }
+        } catch (SQLException ex) {
+            bilan.setText("Erreur BDD : " + ex.getMessage());
             return;
         }
         LocalDateTime maintenant = LocalDateTime.now();
@@ -373,7 +373,7 @@ public class VueAccueil extends VerticalLayout {
         AnalyseFiabilite.trierParFiabiliteDecroissante(res);
         gridFiabilite.setItems(res);
         bilan.setText(res.isEmpty() ? "Fiabilité indisponible : aucune durée observée sur cette période."
-                : "Estimation sur le temps observé dans cet onglet. Arrêts affichés en minutes entières.");
+                : "Estimation sur le temps observé en BDD. Arrêts affichés en minutes entières.");
     }
 
     private void mettreAJourMeilleuresGammes(Produit produit) {
@@ -473,15 +473,6 @@ public class VueAccueil extends VerticalLayout {
             nbOperateurs.setText(String.valueOf(compterTable(con, "Operateur")));
 
             toutesMachines = chargerMachines(con);
-            historique.keySet().retainAll(toutesMachines.stream().map(Machine::getRefMachine).toList());
-            for (Machine m : toutesMachines) {
-                // Si une autre session a changé l’état, l’heure du changement est inconnue.
-                var etats = historique.get(m.getRefMachine());
-                if (etats != null && etats.lastEntry().getValue() != arretee(m.getEtat())) {
-                    historique.remove(m.getRefMachine());
-                }
-                noterEtat(m.getRefMachine(), m.getEtat());
-            }
             List<Operateur> operateurs = chargerOperateurs(con);
             toutesOperations = chargerOperations(con);
             tousProduits = chargerProduits(con);

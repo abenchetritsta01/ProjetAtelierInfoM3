@@ -26,6 +26,9 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import fr.insa.toto.fiabilite.EvenementMachine;
+import fr.insa.toto.fiabilite.TypeEvenement;
+import java.time.LocalDateTime;
 
 public class Machine extends Equipement {
 
@@ -144,12 +147,13 @@ public class Machine extends Equipement {
             insert.setString(6, this.getEtat().name());
             insert.executeUpdate();
         }
+        enregistrerEtat(con);
     }
 
     // modif de la machine
     @Override
     public void updateInDB(Connection con) throws SQLException {
-
+        Machine ancienne = Machine.findByRef(con, getRefMachine());
         super.updateInDB(con);
 
         try (PreparedStatement update = con.prepareStatement(
@@ -162,6 +166,10 @@ public class Machine extends Equipement {
             update.setString(5, this.getEtat().name());
             update.setString(6, this.getRefMachine());
             update.executeUpdate();
+        }
+        if (ancienne != null
+        && estArretee(ancienne.getEtat()) != estArretee(getEtat())) {
+        enregistrerEtat(con);
         }
     }
 
@@ -212,5 +220,22 @@ public class Machine extends Equipement {
         }
 
         return null;
+    }
+    private static boolean estArretee(EtatMachine etat) {
+    return etat == EtatMachine.PANNE
+            || etat == EtatMachine.MAINTENANCE;
+    }
+
+    private void enregistrerEtat(Connection con) throws SQLException {
+        EvenementMachine evenement = new EvenementMachine(
+                getRefMachine(),
+                LocalDateTime.now(),
+                estArretee(getEtat()) ? TypeEvenement.ARRET
+                        : TypeEvenement.DEMARRAGE,
+                null,
+                getEtat().name()
+        );
+
+        evenement.saveInDB(con);
     }
 }

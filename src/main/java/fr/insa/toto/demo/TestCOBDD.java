@@ -26,6 +26,8 @@ import java.sql.SQLException;
 import java.util.Collections;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
+import fr.insa.toto.fiabilite.EvenementMachine;
+import fr.insa.toto.fiabilite.TypeEvenement;
 
 public class TestCOBDD {
 
@@ -137,6 +139,16 @@ public class TestCOBDD {
                 g.ajouterOperation(op2);
                 g.saveInDB(con);
 
+                // test ordre des opérations à la création
+                Gamme gammeCreee = Gamme.findByRef(con, g.getRefGamme());
+
+                verifier(gammeCreee.getListeOperations().size() == 2
+                        && gammeCreee.getListeOperations().get(0)
+                                .getRefOperation().equals(op1.getRefOperation())
+                        && gammeCreee.getListeOperations().get(1)
+                                .getRefOperation().equals(op2.getRefOperation()),
+                        "Ordre initial des operations");
+
                 // modif de l'ordre des opérations
                 Collections.swap(g.getListeOperations(), 0, 1);
                 g.updateInDB(con);
@@ -175,6 +187,22 @@ public class TestCOBDD {
                 // test coût de la gamme
                 verifier(Recherches.coutGamme(con, g.getRefGamme())
                         == 160, "Cout gamme");
+                // test historique des pannes
+                m1.setEtat(EtatMachine.DISPONIBLE);
+                m1.updateInDB(con);
+
+                m1.setEtat(EtatMachine.OCCUPE);
+                m1.updateInDB(con);
+
+                var journal = EvenementMachine.findAll(con).stream()
+                        .filter(e -> e.getRefMachine().equals(m1.getRefMachine()))
+                        .toList();
+
+                verifier(journal.size() == 3
+                        && journal.get(0).getType() == TypeEvenement.DEMARRAGE
+                        && journal.get(1).getType() == TypeEvenement.ARRET
+                        && journal.get(2).getType() == TypeEvenement.DEMARRAGE,
+                        "Historique machine");
 
                 // test des suppr dans l'ordre des dépendances
                 g.deleteInDB(con);
@@ -198,6 +226,28 @@ public class TestCOBDD {
                         && Machine.findByRef(con, m2.getRefMachine()) == null
                         && Atelier.findById(con, id) == null,
                         "Suppressions");
+                // test utilisateur
+                Utilisateur u = new Utilisateur(ref + "_U1",
+                        "Dupont", "Paul", Utilisateur.Profil.STANDARD);
+
+                u.saveInDB(con);
+
+                verifier(Utilisateur.findAll(con).contains(u),
+                        "Ajout utilisateur");
+
+                Utilisateur u2 = new Utilisateur(u.idUtilisateur(),
+                        "Dupont", "Paul", Utilisateur.Profil.ADMINISTRATEUR);
+
+                u2.updateInDB(con);
+
+                verifier(Utilisateur.findAll(con).contains(u2),
+                        "Modification utilisateur");
+
+                u2.deleteInDB(con);
+
+                verifier(Utilisateur.findAll(con).stream()
+                        .noneMatch(x -> x.idUtilisateur().equals(u.idUtilisateur())),
+                        "Suppression utilisateur");
 
                 System.out.println("Tous les tests sont reussis !");
 

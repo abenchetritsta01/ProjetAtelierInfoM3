@@ -30,7 +30,7 @@ public class GestionSchema {
         try (Connection con = ConnectionPool.getConnection();
              Statement st = con.createStatement()) {
 
-            // 1. Atelier
+            // Atelier
             st.executeUpdate("""
                 CREATE TABLE IF NOT EXISTS Atelier (
                     idAtelier INT PRIMARY KEY,
@@ -39,7 +39,7 @@ public class GestionSchema {
                 )
                 """);
 
-            // 2. Equipement
+            //Equipement
             st.executeUpdate("""
                 CREATE TABLE IF NOT EXISTS Equipement (
                     RefEquipement VARCHAR(30) PRIMARY KEY,
@@ -51,7 +51,7 @@ public class GestionSchema {
                 )
                 """);
 
-            // 3. Machine
+            //Machine
             st.executeUpdate("""
                 CREATE TABLE IF NOT EXISTS Machine (
                     RefEquipement VARCHAR(30) PRIMARY KEY,
@@ -66,7 +66,7 @@ public class GestionSchema {
                 )
                 """);
 
-            // 4. Poste
+            //Poste
             st.executeUpdate("""
                 CREATE TABLE IF NOT EXISTS Poste (
                     RefEquipement VARCHAR(30) PRIMARY KEY,
@@ -76,7 +76,7 @@ public class GestionSchema {
                 )
                 """);
 
-            // 5. Poste_Machine
+            // Poste_Machine
             st.executeUpdate("""
                 CREATE TABLE IF NOT EXISTS Poste_Machine (
                     RefPoste VARCHAR(30) NOT NULL,
@@ -91,17 +91,18 @@ public class GestionSchema {
                 )
                 """);
 
-            // 6. Operateur
+            // Operateur
             st.executeUpdate("""
                 CREATE TABLE IF NOT EXISTS Operateur (
                     Code VARCHAR(30) PRIMARY KEY,
                     Nom VARCHAR(100) NOT NULL,
                     Prenom VARCHAR(100) NOT NULL,
-                    Occupe TINYINT NOT NULL
+                    Occupe TINYINT NOT NULL,
+                    Etat VARCHAR(20) NOT NULL DEFAULT 'DISPONIBLE'
                 )
                 """);
 
-            // 7. Operateur_Machine
+            // Operateur_Machine
             st.executeUpdate("""
                 CREATE TABLE IF NOT EXISTS Operateur_Machine (
                     CodeOperateur VARCHAR(30) NOT NULL,
@@ -116,7 +117,7 @@ public class GestionSchema {
                 )
                 """);
 
-            // 8. Produit
+            //Produit
             st.executeUpdate("""
                 CREATE TABLE IF NOT EXISTS Produit (
                     CodeProduit VARCHAR(30) PRIMARY KEY,
@@ -124,11 +125,12 @@ public class GestionSchema {
                 )
                 """);
 
-            // 9. Operation
+            //Operation
             st.executeUpdate("""
                 CREATE TABLE IF NOT EXISTS Operation (
                     RefOperation VARCHAR(30) PRIMARY KEY,
                     dOperation VARCHAR(255) NOT NULL,
+                    Type VARCHAR(50),
                     DureeOperation FLOAT NOT NULL,
                     RefEquipement VARCHAR(30),
                     CONSTRAINT fk_operation_equipement
@@ -137,7 +139,7 @@ public class GestionSchema {
                 )
                 """);
 
-            // 10. Gamme
+            // Gamme
             st.executeUpdate("""
                 CREATE TABLE IF NOT EXISTS Gamme (
                     RefGamme VARCHAR(30) PRIMARY KEY,
@@ -148,7 +150,7 @@ public class GestionSchema {
                 )
                 """);
 
-            // 11. Gamme_Operation
+            //Gamme_Operation
             st.executeUpdate("""
                 CREATE TABLE IF NOT EXISTS Gamme_Operation (
                     RefGamme VARCHAR(30) NOT NULL,
@@ -162,6 +164,44 @@ public class GestionSchema {
                         FOREIGN KEY (RefOperation)
                         REFERENCES Operation(RefOperation)
                 )
+                """);
+            //Utilisateur
+            st.executeUpdate("""
+                CREATE TABLE IF NOT EXISTS Utilisateur (
+                    idUtilisateur VARCHAR(30) PRIMARY KEY,
+                    Nom VARCHAR(100) NOT NULL,
+                    Prenom VARCHAR(100) NOT NULL,
+                    Profil VARCHAR(20) NOT NULL
+                )
+                """);
+            //Historique des machines
+            st.executeUpdate("""
+                CREATE TABLE IF NOT EXISTS EvenementMachine (
+                    idEvenement INT AUTO_INCREMENT PRIMARY KEY,
+                    RefMachine VARCHAR(30) NOT NULL,
+                    DateHeure DATETIME(6) NOT NULL,
+                    Type VARCHAR(20) NOT NULL,
+                    RefOperateur VARCHAR(30),
+                    Cause VARCHAR(255),
+                    FOREIGN KEY (RefMachine)
+                        REFERENCES Machine(RefEquipement)
+                        ON DELETE CASCADE
+                )
+                """);
+            //Initialisation de l'atelier
+            st.executeUpdate("""
+                INSERT INTO Atelier (idAtelier, Nom, Adresse)
+                VALUES (1, 'Atelier Principal', 'Strasbourg')
+                ON DUPLICATE KEY UPDATE idAtelier = idAtelier
+                """);
+
+            //Initialisation des utilisateurs
+            st.executeUpdate("""
+                INSERT INTO Utilisateur (idUtilisateur, Nom, Prenom, Profil)
+                VALUES
+                    ('admin', 'Admin', 'Atelier', 'ADMINISTRATEUR'),
+                    ('user', 'Invite', 'Lecture', 'STANDARD')
+                ON DUPLICATE KEY UPDATE idUtilisateur = idUtilisateur
                 """);
 
             System.out.println("Schema disponible.");
@@ -181,9 +221,12 @@ public class GestionSchema {
             st.executeUpdate("DROP TABLE IF EXISTS Operateur");
             st.executeUpdate("DROP TABLE IF EXISTS Poste_Machine");
             st.executeUpdate("DROP TABLE IF EXISTS Poste");
+            st.executeUpdate("DROP TABLE IF EXISTS EvenementMachine");
             st.executeUpdate("DROP TABLE IF EXISTS Machine");
             st.executeUpdate("DROP TABLE IF EXISTS Equipement");
             st.executeUpdate("DROP TABLE IF EXISTS Atelier");
+            st.executeUpdate("DROP TABLE IF EXISTS Utilisateur");
+            
 
             System.out.println("Schema supprime.");
         }
