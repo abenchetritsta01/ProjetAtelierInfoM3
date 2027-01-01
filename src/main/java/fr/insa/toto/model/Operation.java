@@ -32,7 +32,7 @@ public class Operation {
     private String dOperation;
     private String type;               // type d'opération (Découpe, Perçage...) : une machine ne fait qu'un type
     private Equipement equipement;     // la machine ou le poste qui réalise l'opération
-    private float dureeOpreration;     // durée en heures
+    private float dureeOperation;     // durée en heures
 
     public Operation() {
     }
@@ -43,7 +43,7 @@ public class Operation {
         this.refOperation = refOperation;
         this.dOperation = dOperation;
         this.equipement = equipement;
-        this.dureeOpreration = dureeOpreration;
+        this.dureeOperation = dureeOpreration;
     }
 
     // Nouveau constructeur, avec le type d'opération
@@ -58,7 +58,7 @@ public class Operation {
         if (equipement == null) {
             return 0;
         }
-        return equipement.getCoutHoraire() * dureeOpreration;
+        return equipement.getCoutHoraire() * dureeOperation;
     }
 
     //getter et setter
@@ -100,11 +100,11 @@ public class Operation {
     }
 
     public float getDureeOperation() {
-        return dureeOpreration;
+        return dureeOperation;
     }
 
     public void setDureeOperation(float dureeOpreration) {
-        this.dureeOpreration = dureeOpreration;
+        this.dureeOperation = dureeOpreration;
     }
     // ajout de l'opération
     public void saveInDB(Connection con) throws SQLException {
