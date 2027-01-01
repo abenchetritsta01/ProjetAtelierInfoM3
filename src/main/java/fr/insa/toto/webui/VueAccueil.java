@@ -22,25 +22,32 @@ package fr.insa.toto.webui;
  *
  * @author halla
  */
+import com.vaadin.flow.component.Key;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.combobox.ComboBox;
 import com.vaadin.flow.component.datepicker.DatePicker;
+import com.vaadin.flow.component.dialog.Dialog;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.H2;
 import com.vaadin.flow.component.html.H3;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.notification.Notification;
+import com.vaadin.flow.component.notification.NotificationVariant;
 import com.vaadin.flow.component.orderedlayout.FlexLayout;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.tabs.Tab;
 import com.vaadin.flow.component.tabs.Tabs;
+import com.vaadin.flow.component.textfield.PasswordField;
 import com.vaadin.flow.component.textfield.TextField;
+import com.vaadin.flow.server.VaadinSession;
 import fr.insa.beuvron.utils.database.ConnectionPool;
 import fr.insa.toto.fiabilite.AnalyseFiabilite;
+import fr.insa.toto.fiabilite.EvenementMachine;
 import fr.insa.toto.fiabilite.ResultatFiabilite;
+import fr.insa.toto.fiabilite.TypeEvenement;
 import fr.insa.toto.model.Atelier;
 import fr.insa.toto.model.EtatMachine;
 import fr.insa.toto.model.EtatOperateur;
@@ -55,19 +62,22 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.Duration;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.stream.Collectors;
 import fr.insa.toto.fiabilite.EvenementMachine;
 import fr.insa.toto.fiabilite.TypeEvenement;
 
 public class VueAccueil extends VerticalLayout {
+
+    private static final String MOT_DE_PASSE_ADMIN = "admin";
+    private static final String SESSION_KEY_ADMIN = "adminConnecte";
 
     private final Atelier atelier;
 
@@ -411,7 +421,60 @@ public class VueAccueil extends VerticalLayout {
     }
 
     public void setLectureSeule(boolean lectureSeule) {
-        blocParametres.setVisible(!lectureSeule);
+        if (lectureSeule) {
+            blocParametres.setVisible(false);
+            return;
+        }
+
+        Boolean estConnecte = (Boolean) VaadinSession.getCurrent().getAttribute(SESSION_KEY_ADMIN);
+        if (Boolean.TRUE.equals(estConnecte)) {
+            blocParametres.setVisible(true);
+            return;
+        }
+
+        // Tant que le mot de passe n'est pas validé, le bloc reste masqué
+        blocParametres.setVisible(false);
+        demanderMotDePasseAdmin();
+    }
+
+    private void demanderMotDePasseAdmin() {
+        Dialog dialog = new Dialog();
+        dialog.setHeaderTitle("Accès Administrateur");
+        dialog.setCloseOnOutsideClick(false);
+        dialog.setCloseOnEsc(false);
+
+        PasswordField champMdp = new PasswordField("Mot de passe");
+        champMdp.setPlaceholder("Entrez le mot de passe admin");
+        champMdp.setRevealButtonVisible(true);
+        champMdp.setWidthFull();
+
+        Runnable verifier = () -> {
+            if (MOT_DE_PASSE_ADMIN.equals(champMdp.getValue())) {
+                VaadinSession.getCurrent().setAttribute(SESSION_KEY_ADMIN, true);
+                blocParametres.setVisible(true);
+                dialog.close();
+                Notification.show("Mode administrateur activé.");
+            } else {
+                champMdp.clear();
+                champMdp.setInvalid(true);
+                champMdp.setErrorMessage("Mot de passe incorrect");
+                Notification.show("Accès refusé", 2500, Notification.Position.MIDDLE)
+                        .addThemeVariants(NotificationVariant.LUMO_ERROR);
+            }
+        };
+
+        Button btnValider = new Button("Valider", e -> verifier.run());
+        btnValider.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+        champMdp.addKeyPressListener(Key.ENTER, e -> verifier.run());
+
+        Button btnAnnuler = new Button("Annuler", e -> {
+            blocParametres.setVisible(false);
+            dialog.close();
+        });
+
+        dialog.add(champMdp);
+        dialog.getFooter().add(btnAnnuler, btnValider);
+        dialog.open();
     }
 
     private void enregistrerAtelier() {
