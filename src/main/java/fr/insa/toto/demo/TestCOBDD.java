@@ -19,6 +19,8 @@ along with CoursBeuvron.  If not, see <http://www.gnu.org/licenses/>.
 package fr.insa.toto.demo;
 
 import fr.insa.beuvron.utils.database.ConnectionPool;
+import fr.insa.toto.fiabilite.EvenementMachine;
+import fr.insa.toto.fiabilite.TypeEvenement;
 import fr.insa.toto.model.*;
 import fr.insa.toto.recherches.Recherches;
 import java.sql.Connection;
@@ -26,23 +28,17 @@ import java.sql.SQLException;
 import java.util.Collections;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
-import fr.insa.toto.fiabilite.EvenementMachine;
-import fr.insa.toto.fiabilite.TypeEvenement;
 
 public class TestCOBDD {
 
     public static void main(String[] args) throws SQLException {
-
         try (Connection con = ConnectionPool.getConnection()) {
-
             con.setAutoCommit(false);
 
             try {
-                // génération des ref pour le test
                 String ref = "TEST_" + UUID.randomUUID().toString().substring(0, 8);
                 int id = ThreadLocalRandom.current().nextInt(100000, 2000000000);
 
-                // test atelier
                 Atelier a = new Atelier("Atelier test", "Strasbourg");
                 a.setIdAtelier(id);
                 a.saveInDB(con);
@@ -53,7 +49,6 @@ public class TestCOBDD {
                 verifier(Atelier.findById(con, id).getNom()
                         .equals("Atelier modifie"), "Atelier");
 
-                // test machines et équipements
                 Machine m1 = new Machine(ref + "_M1", "Tour",
                         "Usinage", 25, 10, 20, EtatMachine.DISPONIBLE);
 
@@ -76,7 +71,6 @@ public class TestCOBDD {
                         && m.getEtat() == EtatMachine.MAINTENANCE
                         && m.getIdAtelier() == id, "Machine et Equipement");
 
-                // test poste
                 Poste p = new Poste(ref + "_P1", "Poste usinage");
                 p.setIdAtelier(id);
                 p.ajouterMachine(m1);
@@ -88,7 +82,6 @@ public class TestCOBDD {
                 verifier(Poste.findByRef(con, p.getRefPoste())
                         .getListeMachines().size() == 2, "Poste");
 
-                // test opérateur
                 Operateur o = new Operateur(ref + "_OP1",
                         "Dupont", "Paul", EtatOperateur.DISPONIBLE);
 
@@ -105,7 +98,6 @@ public class TestCOBDD {
                         && op.getMachinesCompetentes().size() == 2,
                         "Operateur et competences");
 
-                // test produit
                 Produit pr = new Produit(ref + "_PR1", "Produit test");
                 pr.saveInDB(con);
 
@@ -115,7 +107,6 @@ public class TestCOBDD {
                 verifier(Produit.findByRef(con, pr.getCodeProduit())
                         .getDproduit().equals("Produit modifie"), "Produit");
 
-                // test opérations
                 Operation op1 = new Operation(ref + "_O1",
                         "Usinage", "Usinage", m1, 2);
 
@@ -131,7 +122,6 @@ public class TestCOBDD {
                 verifier(Operation.findByRef(con, op1.getRefOperation())
                         .getDureeOperation() == 3, "Operation");
 
-                // test gamme
                 Gamme g = new Gamme(ref + "_G1");
 
                 g.setProduit(pr);
@@ -139,7 +129,7 @@ public class TestCOBDD {
                 g.ajouterOperation(op2);
                 g.saveInDB(con);
 
-                // test ordre des opérations à la création
+                // Vérifier l’ordre initial.
                 Gamme gammeCreee = Gamme.findByRef(con, g.getRefGamme());
 
                 verifier(gammeCreee.getListeOperations().size() == 2
@@ -149,7 +139,7 @@ public class TestCOBDD {
                                 .getRefOperation().equals(op2.getRefOperation()),
                         "Ordre initial des operations");
 
-                // modif de l'ordre des opérations
+                // Inverser les opérations.
                 Collections.swap(g.getListeOperations(), 0, 1);
                 g.updateInDB(con);
 
@@ -160,11 +150,9 @@ public class TestCOBDD {
                                 .getRefOperation().equals(op2.getRefOperation()),
                         "Gamme et ordre des operations");
 
-                // test recherche produit
                 verifier(Recherches.rechercherProduits(con, pr.getCodeProduit())
                         .size() == 1, "Recherche produit");
 
-                // test machines disponibles
                 var machinesDispo = Recherches.machinesDisponibles(con, op1, id);
 
                 verifier(machinesDispo.size() == 1
@@ -172,22 +160,18 @@ public class TestCOBDD {
                                 .equals(m2.getRefMachine()),
                         "Machines disponibles");
 
-                // test opérateurs compétents
                 verifier(Recherches.operateursPour(con, m1, false)
                         .size() == 1, "Operateurs competents");
 
-                // test opérateur absent
                 verifier(Recherches.operateursPour(con, m1, true)
                         .isEmpty(), "Disponibilite operateur");
 
-                // test durée de la gamme
                 verifier(Recherches.dureeGamme(con, g.getRefGamme())
                         == 4, "Duree gamme");
 
-                // test coût de la gamme
                 verifier(Recherches.coutGamme(con, g.getRefGamme())
                         == 160, "Cout gamme");
-                // test historique des pannes
+                // Vérifier les arrêts et redémarrages.
                 m1.setEtat(EtatMachine.DISPONIBLE);
                 m1.updateInDB(con);
 
@@ -204,7 +188,7 @@ public class TestCOBDD {
                         && journal.get(2).getType() == TypeEvenement.DEMARRAGE,
                         "Historique machine");
 
-                // test des suppr dans l'ordre des dépendances
+                // Supprimer les dépendances en premier.
                 g.deleteInDB(con);
                 op1.deleteInDB(con);
                 op2.deleteInDB(con);
@@ -226,7 +210,6 @@ public class TestCOBDD {
                         && Machine.findByRef(con, m2.getRefMachine()) == null
                         && Atelier.findById(con, id) == null,
                         "Suppressions");
-                // test utilisateur
                 Utilisateur u = new Utilisateur(ref + "_U1",
                         "Dupont", "Paul", Utilisateur.Profil.STANDARD);
 
@@ -250,20 +233,16 @@ public class TestCOBDD {
                         "Suppression utilisateur");
 
                 System.out.println("Tous les tests sont reussis !");
-
             } finally {
-
-                // annulation des modifs du test dans la bdd
+                // Annuler les écritures du test.
                 con.rollback();
                 System.out.println("BDD conservee");
             }
         }
     }
 
-    // vérif du résultat du test
     private static void verifier(boolean resultat, String nom)
             throws SQLException {
-
         if (!resultat) {
             throw new SQLException("Echec du test : " + nom);
         }

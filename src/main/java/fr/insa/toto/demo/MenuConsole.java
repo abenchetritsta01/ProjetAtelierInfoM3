@@ -25,9 +25,8 @@ package fr.insa.toto.demo;
 import fr.insa.beuvron.utils.ConsoleFdB;
 import fr.insa.toto.fiabilite.EvenementMachine;
 import fr.insa.toto.fiabilite.ResultatFiabilite;
+import fr.insa.toto.fiabilite.TypeEvenement;
 import fr.insa.toto.model.Atelier;
-import fr.insa.toto.model.Utilisateur;
-import fr.insa.toto.model.StatistiquesAtelier;
 import fr.insa.toto.model.EtatMachine;
 import fr.insa.toto.model.EtatOperateur;
 import fr.insa.toto.model.Gamme;
@@ -36,25 +35,24 @@ import fr.insa.toto.model.Operateur;
 import fr.insa.toto.model.Operation;
 import fr.insa.toto.model.Poste;
 import fr.insa.toto.model.Produit;
+import fr.insa.toto.model.StatistiquesAtelier;
+import fr.insa.toto.model.Utilisateur;
 import fr.insa.toto.recherches.Recherches;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Function;
 import java.util.function.IntConsumer;
 import java.util.stream.Collectors;
 
-/**
- * Menu en mode texte pour utiliser l'Atelier « à la main », dans la console.
- * Il ne contient aucune règle : il demande des valeurs à l'utilisateur, appelle les méthodes
- * d'Atelier, et affiche le résultat ou le message d'erreur.
- * (Pour les nombres décimaux, taper un POINT : 7.5)
- */
+
 public class MenuConsole {
+
+    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final DateTimeFormatter DATE_HEURE = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
     private final Utilisateur utilisateur;
     private Atelier atelier;
@@ -89,7 +87,7 @@ public class MenuConsole {
         if (System.console() != null) {
             saisie = System.console().readPassword("Mot de passe : ");
         } else if (!java.awt.GraphicsEnvironment.isHeadless()) {
-            // NetBeans ne fournit pas toujours une console système.
+            // Saisir le mot de passe sans console système.
             javax.swing.JPasswordField champ = new javax.swing.JPasswordField(20);
             int choix = javax.swing.JOptionPane.showConfirmDialog(null, champ,
                     "Mot de passe administrateur", javax.swing.JOptionPane.OK_CANCEL_OPTION);
@@ -107,18 +105,17 @@ public class MenuConsole {
         }
     }
 
-    // Toutes les rubriques de gestion ont le même choix 1 (lecture) et 0 (retour).
     private int choixGestion(String options) {
-        ConsoleFdB.println(utilisateur.peutModifier() ? options : "1) Lister  0) Retour");
+        boolean admin = utilisateur.peutModifier();
+        ConsoleFdB.println(admin ? options : "1) Lister  0) Retour");
         int choix = ConsoleFdB.entreeEntier("Votre choix :");
-        if (!utilisateur.peutModifier() && choix != 0 && choix != 1) {
+        if (!admin && choix != 0 && choix != 1) {
             ConsoleFdB.println("Consultation uniquement.");
             return 0;
         }
         return choix;
     }
 
-    // Les six menus de gestion appliquent les mêmes droits et traitent les erreurs de saisie.
     private void menuGestion(String titre, String options, IntConsumer action) {
         while (true) {
             ConsoleFdB.println("");
@@ -135,12 +132,9 @@ public class MenuConsole {
         }
     }
 
-    // ============================== MENU PRINCIPAL ==============================
-
     private void menuPrincipal() {
         ConsoleFdB.println("Profil : " + utilisateur.profil());
-        boolean continuer = true;
-        while (continuer) {
+        while (true) {
             ConsoleFdB.println("");
             ConsoleFdB.println("========== " + atelier.getNom() + " : " + atelier.getNombreMachines()
                     + " machine(s), " + atelier.getNombreOperateurs() + " opérateur(s) ==========");
@@ -157,12 +151,39 @@ public class MenuConsole {
             ConsoleFdB.println("0) Quitter");
             int choix = ConsoleFdB.entreeEntier("Votre choix :");
             switch (choix) {
-                case 1: menuMachines(); break;
-                case 2: menuPostes(); break;
-                case 3: menuProduits(); break;
-                case 4: menuOperateurs(); break;
-                case 5: menuOperations(); break;
-                case 6: menuGammes(); break;
+                case 1:
+                    menuGestion("MACHINES",
+                            "1) Lister  2) Ajouter  3) Modifier  4) Changer l'état  5) Supprimer  0) Retour",
+                            this::gererMachines);
+                    break;
+                case 2:
+                    menuGestion("POSTES",
+                            "1) Lister  2) Créer  3) Modifier la désignation  4) Ajouter une machine"
+                            + "  5) Retirer une machine  6) Supprimer  0) Retour",
+                            this::gererPostes);
+                    break;
+                case 3:
+                    menuGestion("PRODUITS",
+                            "1) Lister  2) Ajouter  3) Modifier  4) Supprimer  0) Retour",
+                            this::gererProduits);
+                    break;
+                case 4:
+                    menuGestion("OPÉRATEURS",
+                            "1) Lister  2) Ajouter  3) Modifier  4) Changer l'état  5) Ajouter une compétence"
+                            + "  6) Retirer une compétence  7) Supprimer  0) Retour",
+                            this::gererOperateurs);
+                    break;
+                case 5:
+                    menuGestion("OPÉRATIONS",
+                            "1) Lister  2) Créer  3) Modifier  4) Supprimer  0) Retour",
+                            this::gererOperations);
+                    break;
+                case 6:
+                    menuGestion("GAMMES",
+                            "1) Lister (avec coût et durée)  2) Créer  3) Changer le produit"
+                            + "  4) Ajouter une opération  5) Retirer une opération  6) Supprimer  0) Retour",
+                            this::gererGammes);
+                    break;
                 case 7: menuRecherches(); break;
                 case 8:
                     if (!utilisateur.peutModifier()) {
@@ -174,11 +195,12 @@ public class MenuConsole {
                     break;
                 case 9: menuFiabilite(); break;
                 case 10: afficherStatistiques(); break;
-                case 0: continuer = false; break;
+                case 0:
+                    ConsoleFdB.println("Au revoir.");
+                    return;
                 default: ConsoleFdB.println("Choix inconnu.");
             }
         }
-        ConsoleFdB.println("Au revoir.");
     }
 
     private void afficherStatistiques() {
@@ -190,13 +212,6 @@ public class MenuConsole {
                 : String.format(Locale.FRANCE, "Machines opérationnelles : %.1f %%", stats.tauxOperationnel()));
         ConsoleFdB.println("Opérateurs disponibles : " + stats.operateursDisponibles()
                 + " sur " + atelier.getNombreOperateurs());
-    }
-
-    // ============================== MACHINES ==============================
-
-    private void menuMachines() {
-        menuGestion("MACHINES", "1) Lister  2) Ajouter  3) Modifier  4) Changer l'état  5) Supprimer  0) Retour",
-                this::gererMachines);
     }
 
     private void gererMachines(int choix) {
@@ -244,14 +259,6 @@ public class MenuConsole {
         }
     }
 
-    // ============================== POSTES ==============================
-
-    private void menuPostes() {
-        menuGestion("POSTES", "1) Lister  2) Créer  3) Modifier la désignation  4) Ajouter une machine"
-                    + "  5) Retirer une machine  6) Supprimer  0) Retour",
-                this::gererPostes);
-    }
-
     private void gererPostes(int choix) {
         switch (choix) {
             case 1:
@@ -288,13 +295,6 @@ public class MenuConsole {
         }
     }
 
-    // ============================== PRODUITS ==============================
-
-    private void menuProduits() {
-        menuGestion("PRODUITS", "1) Lister  2) Ajouter  3) Modifier  4) Supprimer  0) Retour",
-                this::gererProduits);
-    }
-
     private void gererProduits(int choix) {
         switch (choix) {
             case 1:
@@ -318,14 +318,6 @@ public class MenuConsole {
             default:
                 ConsoleFdB.println("Choix inconnu.");
         }
-    }
-
-    // ============================== OPÉRATEURS ==============================
-
-    private void menuOperateurs() {
-        menuGestion("OPÉRATEURS", "1) Lister  2) Ajouter  3) Modifier  4) Changer l'état  5) Ajouter une compétence"
-                    + "  6) Retirer une compétence  7) Supprimer  0) Retour",
-                this::gererOperateurs);
     }
 
     private void gererOperateurs(int choix) {
@@ -372,13 +364,6 @@ public class MenuConsole {
         }
     }
 
-    // ============================== OPÉRATIONS ==============================
-
-    private void menuOperations() {
-        menuGestion("OPÉRATIONS", "1) Lister  2) Créer  3) Modifier  4) Supprimer  0) Retour",
-                this::gererOperations);
-    }
-
     private void gererOperations(int choix) {
         switch (choix) {
             case 1:
@@ -409,14 +394,6 @@ public class MenuConsole {
             default:
                 ConsoleFdB.println("Choix inconnu.");
         }
-    }
-
-    // ============================== GAMMES ==============================
-
-    private void menuGammes() {
-        menuGestion("GAMMES", "1) Lister (avec coût et durée)  2) Créer  3) Changer le produit"
-                    + "  4) Ajouter une opération  5) Retirer une opération  6) Supprimer  0) Retour",
-                this::gererGammes);
     }
 
     private void gererGammes(int choix) {
@@ -454,8 +431,6 @@ public class MenuConsole {
                 ConsoleFdB.println("Choix inconnu.");
         }
     }
-
-    // ============================== RECHERCHES ==============================
 
     private void menuRecherches() {
         while (true) {
@@ -525,8 +500,6 @@ public class MenuConsole {
         }
     }
 
-    // ============================== FIABILITÉ ET PANNES ==============================
-
     private void menuFiabilite() {
         while (true) {
             ConsoleFdB.println("");
@@ -583,9 +556,6 @@ public class MenuConsole {
         }
     }
 
-    // ============================== OUTILS DE SAISIE ==============================
-
-    // Affiche les valeurs possibles numérotées (1, 2, 3...) et renvoie celle que choisit l'utilisateur
     private <E> E lireChoix(String message, E[] valeurs) {
         ConsoleFdB.println(message);
         for (int i = 0; i < valeurs.length; i++) {
@@ -598,41 +568,29 @@ public class MenuConsole {
         return valeurs[numero - 1];
     }
 
-    // Lit une date et une heure écrites jj/mm/aaaa hh:mm
     private LocalDateTime lireDateHeure(String message) {
         String texte = ConsoleFdB.entreeString(message + " (jj/mm/aaaa hh:mm) :");
         try {
-            return LocalDateTime.parse(texte.trim(), DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"));
+            return LocalDateTime.parse(texte.trim(), DATE_HEURE);
         } catch (DateTimeParseException | NullPointerException e) {
             throw new IllegalArgumentException("Date invalide : écris-la sous la forme 20/01/2020 06:42.");
         }
     }
 
-    // Lit une date écrite jj/mm/aaaa
     private LocalDate lireDate(String message) {
         String texte = ConsoleFdB.entreeString(message + " (jj/mm/aaaa) :");
         try {
-            return LocalDate.parse(texte.trim(), DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+            return LocalDate.parse(texte.trim(), DATE);
         } catch (DateTimeParseException | NullPointerException e) {
             throw new IllegalArgumentException("Date invalide : écris-la sous la forme 20/01/2020.");
         }
     }
 
-    // Lit une ligne contenant plusieurs références séparées par des espaces
     private List<String> lireListe(String message) {
         String ligne = ConsoleFdB.entreeString(message + " (séparées par des espaces) :");
-        List<String> refs = new ArrayList<>();
-        if (ligne != null) {
-            for (String mot : ligne.trim().split("\\s+")) {
-                if (!mot.isEmpty()) {
-                    refs.add(mot);
-                }
-            }
-        }
-        return refs;
+        if (ligne == null || ligne.trim().isEmpty()) return List.of();
+        return List.of(ligne.trim().split("\\s+"));
     }
-
-    // ============================== OUTILS D'AFFICHAGE ==============================
 
     private void afficherFiabilite(List<ResultatFiabilite> resultats) {
         int rang = 1;
@@ -647,8 +605,8 @@ public class MenuConsole {
     }
 
     private String decrire(EvenementMachine e) {
-        String type = (e.getType() == fr.insa.toto.fiabilite.TypeEvenement.ARRET) ? "ARRET     " : "DEMARRAGE ";
-        return e.getDateHeure().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")) + "  " + e.getRefMachine()
+        String type = (e.getType() == TypeEvenement.ARRET) ? "ARRET     " : "DEMARRAGE ";
+        return e.getDateHeure().format(DATE_HEURE) + "  " + e.getRefMachine()
                 + "  " + type + " opérateur " + (e.getRefOperateur() == null ? "-" : e.getRefOperateur())
                 + ", cause : " + e.getCause();
     }

@@ -29,8 +29,9 @@ import fr.insa.toto.model.Machine;
 import fr.insa.toto.model.Operateur;
 import fr.insa.toto.model.Poste;
 import fr.insa.toto.model.Produit;
-import java.util.ArrayList;
 import java.util.List;
+import static fr.insa.toto.demo.TestAtelier.verifierRefus;
+
 
 public class TestPostesProduitsOperateurs {
 
@@ -41,32 +42,15 @@ public class TestPostesProduitsOperateurs {
         atelier.ajouterMachine(new Machine("Mach_3", "Perceuse", "Perçage", 5f, 9f, 8f, EtatMachine.DISPONIBLE));
         atelier.ajouterMachine(new Machine("Mach_4", "Sableuse", "Ponçage", 2.5f, 3f, 1f, EtatMachine.DISPONIBLE));
 
-        // ---------------- POSTES ----------------
         System.out.println("=== Postes");
-        List<String> refs = new ArrayList<>();
-        refs.add("Mach_1");
-        refs.add("Mach_2");
+        List<String> refs = List.of("Mach_1", "Mach_2");
         atelier.creerPoste("Poste_1", "Découpage", refs);
         afficherPostes(atelier);
 
         System.out.println("-- erreurs");
-        List<String> inconnue = new ArrayList<>();
-        inconnue.add("Mach_9");
-        try {
-            atelier.creerPoste("Poste_2", "Inconnu", inconnue);
-        } catch (IllegalArgumentException e) {
-            System.out.println("Erreur : " + e.getMessage());
-        }
-        try {
-            atelier.creerPoste("Poste_3", "Vide", new ArrayList<String>());
-        } catch (IllegalArgumentException e) {
-            System.out.println("Erreur : " + e.getMessage());
-        }
-        try {
-            atelier.creerPoste("mach_1", "Même référence qu'une machine", refs);
-        } catch (IllegalArgumentException e) {
-            System.out.println("Erreur : " + e.getMessage());
-        }
+        verifierRefus(() -> atelier.creerPoste("Poste_2", "Inconnu", List.of("Mach_9")));
+        verifierRefus(() -> atelier.creerPoste("Poste_3", "Vide", List.of()));
+        verifierRefus(() -> atelier.creerPoste("mach_1", "Même référence qu'une machine", refs));
         System.out.println("Postes : " + atelier.getPostes().size() + " (inchangé)");
 
         System.out.println("-- modification de la composition");
@@ -74,62 +58,30 @@ public class TestPostesProduitsOperateurs {
         atelier.ajouterMachineAuPoste("Poste_1", "Mach_3");
         atelier.retirerMachineDuPoste("Poste_1", "Mach_2");
         afficherPostes(atelier);
-        try {
-            atelier.ajouterMachineAuPoste("Poste_1", "Mach_3");
-        } catch (IllegalArgumentException e) {
-            System.out.println("Erreur : " + e.getMessage());
-        }
+        verifierRefus(() -> atelier.ajouterMachineAuPoste("Poste_1", "Mach_3"));
 
         System.out.println("-- une machine d'un poste ne peut pas être supprimée");
-        try {
-            atelier.supprimerMachine("Mach_1");
-        } catch (IllegalArgumentException e) {
-            System.out.println("Erreur : " + e.getMessage());
-        }
+        verifierRefus(() -> atelier.supprimerMachine("Mach_1"));
 
-        // ---------------- PRODUITS ----------------
-        System.out.println();
-        System.out.println("=== Produits");
+        System.out.println("\n=== Produits");
         atelier.ajouterProduit(new Produit("Prod_1", "Skateboard"));
         atelier.ajouterProduit(new Produit("Prod_2", "Support téléphone"));
-        try {
-            atelier.ajouterProduit(new Produit("PROD_1", "Doublon"));
-        } catch (IllegalArgumentException e) {
-            System.out.println("Erreur : " + e.getMessage());
-        }
-        try {
-            atelier.ajouterProduit(new Produit("Prod_3", "  "));
-        } catch (IllegalArgumentException e) {
-            System.out.println("Erreur : " + e.getMessage());
-        }
+        verifierRefus(() -> atelier.ajouterProduit(new Produit("PROD_1", "Doublon")));
+        verifierRefus(() -> atelier.ajouterProduit(new Produit("Prod_3", "  ")));
         atelier.modifierProduit("Prod_2", "Support de téléphone");
         atelier.supprimerProduit("Prod_1");
         for (Produit p : atelier.getProduits()) {
             System.out.println("  - " + p.getCodeProduit() + " : " + p.getDproduit());
         }
 
-        // ---------------- OPÉRATEURS ----------------
-        System.out.println();
-        System.out.println("=== Opérateurs");
+        System.out.println("\n=== Opérateurs");
         atelier.ajouterOperateur(new Operateur("OP102", "Martin", "Léa", EtatOperateur.DISPONIBLE));
         atelier.ajouterCompetence("OP102", "Mach_1");
         atelier.ajouterCompetence("OP102", "Mach_4");
         afficherOperateurs(atelier);
-        try {
-            atelier.ajouterCompetence("OP102", "Mach_4");
-        } catch (IllegalArgumentException e) {
-            System.out.println("Erreur : " + e.getMessage());
-        }
-        try {
-            atelier.ajouterCompetence("OP102", "Mach_9");
-        } catch (IllegalArgumentException e) {
-            System.out.println("Erreur : " + e.getMessage());
-        }
-        try {
-            atelier.ajouterOperateur(new Operateur("op102", "Autre", "Personne", EtatOperateur.DISPONIBLE));
-        } catch (IllegalArgumentException e) {
-            System.out.println("Erreur : " + e.getMessage());
-        }
+        verifierRefus(() -> atelier.ajouterCompetence("OP102", "Mach_4"));
+        verifierRefus(() -> atelier.ajouterCompetence("OP102", "Mach_9"));
+        verifierRefus(() -> atelier.ajouterOperateur(new Operateur("op102", "Autre", "Personne", EtatOperateur.DISPONIBLE)));
         atelier.changerEtatOperateur("OP102", EtatOperateur.ABSENT);
         System.out.println("Nombre d'opérateurs : " + atelier.getNombreOperateurs());
 
@@ -137,8 +89,7 @@ public class TestPostesProduitsOperateurs {
         atelier.supprimerMachine("Mach_4");
         afficherOperateurs(atelier);
 
-        System.out.println();
-        System.out.println("=== Supprimer le poste libère ses machines");
+        System.out.println("\n=== Supprimer le poste libère ses machines");
         atelier.supprimerPoste("Poste_1");
         atelier.supprimerMachine("Mach_1");
         System.out.println("Postes : " + atelier.getPostes().size() + " ; machines : " + atelier.getNombreMachines());

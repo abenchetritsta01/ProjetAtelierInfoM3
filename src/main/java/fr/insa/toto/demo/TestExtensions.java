@@ -26,7 +26,9 @@ import fr.insa.toto.model.*;
 import fr.insa.toto.recherches.Recherches;
 import java.util.List;
 
+
 public class TestExtensions {
+
     private static void verifier(boolean ok, String message) {
         if (!ok) throw new AssertionError(message);
     }

@@ -20,7 +20,7 @@ package fr.insa.toto.demo;
 
 /**
  *
- * @author Utilisateur
+ * @author Anne-Rose
  */
 import fr.insa.toto.fiabilite.EvenementMachine;
 import fr.insa.toto.fiabilite.ResultatFiabilite;
@@ -32,6 +32,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
+import static fr.insa.toto.demo.TestAtelier.verifierRefus;
 
 public class TestEvenementsPannes {
 
@@ -41,46 +42,24 @@ public class TestEvenementsPannes {
         atelier.ajouterMachine(new Machine("Mach_2", "Perceuse", "Perçage", 5f, 9f, 8f, EtatMachine.DISPONIBLE));
 
         System.out.println("=== Changements d'état : seuls les arrêts et redémarrages créent un événement");
-        // Mach_1 tombe en panne le 30/01/2026 à 10h : ARRET
         atelier.changerEtatMachine("Mach_1", EtatMachine.PANNE, "OP102", "panne", LocalDateTime.of(2026, 1, 30, 10, 0));
-        // panne -> maintenance : elle est toujours arrêtée, donc aucun événement
+        // Éviter de compter deux fois le même arrêt.
         atelier.changerEtatMachine("Mach_1", EtatMachine.MAINTENANCE, null, null, LocalDateTime.of(2026, 1, 31, 9, 0));
-        // elle repart le 02/02/2026 à 9h : DEMARRAGE (la panne était à cheval sur deux mois)
         atelier.changerEtatMachine("Mach_1", EtatMachine.DISPONIBLE, "OP102", null, LocalDateTime.of(2026, 2, 2, 9, 0));
-        // disponible -> occupée : toujours en marche, aucun événement
         atelier.changerEtatMachine("Mach_1", EtatMachine.OCCUPE, null, null, LocalDateTime.of(2026, 2, 3, 8, 0));
-        // Mach_2 : maintenance le 10/02/2026 de 14h à 16h30
         atelier.changerEtatMachine("Mach_2", EtatMachine.MAINTENANCE, "OP110", null, LocalDateTime.of(2026, 2, 10, 14, 0));
         atelier.changerEtatMachine("Mach_2", EtatMachine.DISPONIBLE, "OP110", null, LocalDateTime.of(2026, 2, 10, 16, 30));
         System.out.println("6 changements d'état, " + atelier.getEvenements().size() + " événements enregistrés :");
         afficherJournal(atelier);
 
-        System.out.println();
-        System.out.println("=== Erreurs");
-        try {
-            atelier.changerEtatMachine("Mach_1", EtatMachine.PANNE, null, null, LocalDateTime.of(2026, 1, 1, 8, 0));
-        } catch (IllegalArgumentException e) {
-            System.out.println("Erreur : " + e.getMessage());
-        }
-        try {
-            atelier.changerEtatMachine("Mach_9", EtatMachine.PANNE);
-        } catch (IllegalArgumentException e) {
-            System.out.println("Erreur : " + e.getMessage());
-        }
-        try {
-            atelier.calculerFiabiliteMois(2026, 13);
-        } catch (IllegalArgumentException e) {
-            System.out.println("Erreur : " + e.getMessage());
-        }
-        try {
-            atelier.calculerFiabilite(LocalDate.of(2026, 3, 1), LocalDate.of(2026, 2, 1));
-        } catch (IllegalArgumentException e) {
-            System.out.println("Erreur : " + e.getMessage());
-        }
+        System.out.println("\n=== Erreurs");
+        verifierRefus(() -> atelier.changerEtatMachine("Mach_1", EtatMachine.PANNE, null, null, LocalDateTime.of(2026, 1, 1, 8, 0)));
+        verifierRefus(() -> atelier.changerEtatMachine("Mach_9", EtatMachine.PANNE));
+        verifierRefus(() -> atelier.calculerFiabiliteMois(2026, 13));
+        verifierRefus(() -> atelier.calculerFiabilite(LocalDate.of(2026, 3, 1), LocalDate.of(2026, 2, 1)));
         System.out.println(atelier.getEvenements().size() + " événements (inchangé)");
 
-        System.out.println();
-        System.out.println("=== Fiabilité de janvier 2026 (la panne commence le 30)");
+        System.out.println("\n=== Fiabilité de janvier 2026 (la panne commence le 30)");
         afficher(atelier.calculerFiabiliteMois(2026, 1));
         System.out.println("=== Fiabilité de février 2026 (la panne se termine le 2)");
         afficher(atelier.calculerFiabiliteMois(2026, 2));

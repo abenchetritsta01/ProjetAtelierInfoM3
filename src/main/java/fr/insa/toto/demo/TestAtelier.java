@@ -26,6 +26,7 @@ import fr.insa.toto.model.Atelier;
 import fr.insa.toto.model.EtatMachine;
 import fr.insa.toto.model.Machine;
 
+
 public class TestAtelier {
 
     public static void main(String[] args) {
@@ -33,55 +34,44 @@ public class TestAtelier {
         System.out.println("Atelier : " + atelier.getNom() + " (" + atelier.getAdresse() + ")");
         System.out.println("Machines : " + atelier.getNombreMachines());
 
-        System.out.println();
-        System.out.println("=== Ajouts");
+        System.out.println("\n=== Ajouts");
         atelier.ajouterMachine(new Machine("Mach_1", "Scie sauteuse", "Découpe", 7f, 3f, 4f, EtatMachine.DISPONIBLE));
         atelier.ajouterMachine(new Machine("Mach_2", "Perceuse", "Perçage", 5f, 9f, 8f, EtatMachine.DISPONIBLE));
         System.out.println("Machines : " + atelier.getNombreMachines());
         afficherMachines(atelier);
 
-        System.out.println();
-        System.out.println("=== Erreurs de l'utilisateur (aucune ne doit planter le programme)");
-        try {
-            atelier.ajouterMachine(new Machine("mach_1", "Doublon", "Découpe", 1f, 0f, 0f, EtatMachine.DISPONIBLE));
-        } catch (IllegalArgumentException e) {
-            System.out.println("Erreur : " + e.getMessage());
-        }
-        try {
-            atelier.ajouterMachine(new Machine("  ", "Sans référence", "Découpe", 1f, 0f, 0f, EtatMachine.DISPONIBLE));
-        } catch (IllegalArgumentException e) {
-            System.out.println("Erreur : " + e.getMessage());
-        }
-        try {
-            atelier.ajouterMachine(new Machine("Mach_3", "Coût négatif", "Découpe", -2f, 0f, 0f, EtatMachine.DISPONIBLE));
-        } catch (IllegalArgumentException e) {
-            System.out.println("Erreur : " + e.getMessage());
-        }
-        try {
-            atelier.supprimerMachine("Mach_9");
-        } catch (IllegalArgumentException e) {
-            System.out.println("Erreur : " + e.getMessage());
-        }
+        System.out.println("\n=== Erreurs de l'utilisateur (aucune ne doit planter le programme)");
+        verifierRefus(() -> atelier.ajouterMachine(new Machine("mach_1", "Doublon", "Découpe", 1f, 0f, 0f, EtatMachine.DISPONIBLE)));
+        verifierRefus(() -> atelier.ajouterMachine(new Machine("  ", "Sans référence", "Découpe", 1f, 0f, 0f, EtatMachine.DISPONIBLE)));
+        verifierRefus(() -> atelier.ajouterMachine(new Machine("Mach_3", "Coût négatif", "Découpe", -2f, 0f, 0f, EtatMachine.DISPONIBLE)));
+        verifierRefus(() -> atelier.supprimerMachine("Mach_9"));
         System.out.println("Machines : " + atelier.getNombreMachines() + " (inchangé)");
 
-        System.out.println();
-        System.out.println("=== Modification et changement d'état");
+        System.out.println("\n=== Modification et changement d'état");
         atelier.modifierMachine("Mach_1", "Scie sauteuse pro", "Découpe", 8.5f, 3f, 4f);
         atelier.changerEtatMachine("Mach_2", EtatMachine.PANNE);
         afficherMachines(atelier);
 
-        System.out.println();
-        System.out.println("=== Suppression");
+        System.out.println("\n=== Suppression");
         atelier.supprimerMachine("Mach_2");
         System.out.println("Machines : " + atelier.getNombreMachines());
         afficherMachines(atelier);
 
-        System.out.println();
-        System.out.println("=== La liste renvoyée est en lecture seule");
+        System.out.println("\n=== La liste renvoyée est en lecture seule");
         try {
             atelier.getMachines().clear();
+            throw new AssertionError("Liste modifiable");
         } catch (UnsupportedOperationException e) {
             System.out.println("Impossible de vider la liste directement : il faut passer par supprimerMachine().");
+        }
+    }
+
+    static void verifierRefus(Runnable action) {
+        try {
+            action.run();
+            throw new AssertionError("Une opération invalide a été acceptée.");
+        } catch (IllegalArgumentException e) {
+            System.out.println("Erreur : " + e.getMessage());
         }
     }
 

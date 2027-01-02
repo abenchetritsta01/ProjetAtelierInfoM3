@@ -25,89 +25,49 @@ package fr.insa.toto.demo;
  *
  * @author Anne-Rose
  */
+import fr.insa.toto.model.Atelier;
 import fr.insa.toto.model.EtatMachine;
 import fr.insa.toto.model.EtatOperateur;
-import fr.insa.toto.model.Gamme;
 import fr.insa.toto.model.Machine;
 import fr.insa.toto.model.Operateur;
-import fr.insa.toto.model.Operation;
-import fr.insa.toto.model.Poste;
 import fr.insa.toto.model.Produit;
-import java.util.ArrayList;
+import java.util.List;
 
 
-// Un petit atelier de démonstration, repris de Atelier_Demo.txt (projet M2 de Lilian) et complété
-// (types de machines, opérateurs). Sert aux tests, à la démo, et à remplir la base de données.
 public class DonneesDemo {
 
-    public final ArrayList<Machine> machines = new ArrayList<>();
-    public final ArrayList<Poste> postes = new ArrayList<>();
-    public final ArrayList<Operation> operations = new ArrayList<>();
-    public final ArrayList<Produit> produits = new ArrayList<>();
-    public final ArrayList<Gamme> gammes = new ArrayList<>();
-    public final ArrayList<Operateur> operateurs = new ArrayList<>();
+    static Atelier creerBase(EtatMachine etatScie, EtatMachine etatImprimante) {
+        Atelier a = new Atelier("Atelier de démonstration", "1 rue de l'Industrie, Strasbourg");
 
-    public DonneesDemo() {
-        // Machines : réf, désignation, type, coût horaire, x, y, état
-        Machine m1 = new Machine("Mach_1", "Scie sauteuse", "Découpe", 7f, 3f, 4f, EtatMachine.DISPONIBLE);
-        Machine m2 = new Machine("Mach_2", "Scie circulaire", "Découpe", 4f, 2f, 5f, EtatMachine.OCCUPE);
-        Machine m3 = new Machine("Mach_3", "Perceuse", "Perçage", 5f, 9f, 8f, EtatMachine.DISPONIBLE);
-        Machine m4 = new Machine("Mach_4", "Imprimante 3D", "Impression 3D", 12f, 6f, 4f, EtatMachine.PANNE);
-        Machine m5 = new Machine("Mach_5", "Sableuse", "Ponçage", 2.5f, 3f, 1f, EtatMachine.DISPONIBLE);
-        machines.add(m1);
-        machines.add(m2);
-        machines.add(m3);
-        machines.add(m4);
-        machines.add(m5);
+        a.ajouterMachine(new Machine("Mach_1", "Scie sauteuse", "Découpe", 7f, 3f, 4f, EtatMachine.DISPONIBLE));
+        a.ajouterMachine(new Machine("Mach_2", "Scie circulaire", "Découpe", 4f, 2f, 5f, etatScie));
+        a.ajouterMachine(new Machine("Mach_3", "Perceuse", "Perçage", 5f, 9f, 8f, EtatMachine.DISPONIBLE));
+        a.ajouterMachine(new Machine("Mach_4", "Imprimante 3D", "Impression 3D", 12f, 6f, 4f, etatImprimante));
+        a.ajouterMachine(new Machine("Mach_5", "Sableuse", "Ponçage", 2.5f, 3f, 1f, EtatMachine.DISPONIBLE));
 
-        // Un poste : groupe de machines
-        Poste poste1 = new Poste("Poste_1", "Découpage");
-        poste1.ajouterMachine(m1);
-        poste1.ajouterMachine(m2);
-        postes.add(poste1);
+        a.creerPoste("Poste_1", "Découpage", List.of("Mach_1", "Mach_2"));
 
-        // Opérations : réf, désignation, type, équipement, durée (heures)
-        Operation op1 = new Operation("Op_1", "Découpage planche", "Découpe", poste1, 1.25f);
-        Operation op2 = new Operation("Op_2", "Perçage planche", "Perçage", m3, 2.0f);
-        Operation op3 = new Operation("Op_3", "Impression 3D", "Impression 3D", m4, 10.0f);
-        Operation op4 = new Operation("Op_4", "Sablage", "Ponçage", m5, 0.5f);
-        operations.add(op1);
-        operations.add(op2);
-        operations.add(op3);
-        operations.add(op4);
+        a.creerOperation("Op_1", "Découpage planche", "Découpe", "Poste_1", 1.25f);
+        a.creerOperation("Op_2", "Perçage planche", "Perçage", "Mach_3", 2.0f);
+        a.creerOperation("Op_3", "Impression 3D", "Impression 3D", "Mach_4", 10.0f);
+        a.creerOperation("Op_4", "Sablage", "Ponçage", "Mach_5", 0.5f);
 
-        // Produits
-        Produit skate = new Produit("Prod_1", "Skateboard");
-        Produit support = new Produit("Prod_2", "Support téléphone");
-        produits.add(skate);
-        produits.add(support);
+        a.ajouterProduit(new Produit("Prod_1", "Skateboard"));
+        a.ajouterProduit(new Produit("Prod_2", "Support téléphone"));
 
-        // Gammes
-        Gamme gamme1 = new Gamme("Gamme_1");
-        gamme1.setProduit(skate);
-        gamme1.ajouterOperation(op1);
-        gamme1.ajouterOperation(op2);
-        Gamme gamme2 = new Gamme("Gamme_2");
-        gamme2.setProduit(support);
-        gamme2.ajouterOperation(op3);
-        gamme2.ajouterOperation(op4);
-        gammes.add(gamme1);
-        gammes.add(gamme2);
+        a.creerGamme("Gamme_1", "Prod_1", List.of("Op_1", "Op_2"));
+        a.creerGamme("Gamme_2", "Prod_2", List.of("Op_3", "Op_4"));
 
-        // Opérateurs (noms inventés) : code, nom, prénom, état, puis les machines qu'ils savent utiliser
-        Operateur o1 = new Operateur("OP102", "Martin", "Léa", EtatOperateur.DISPONIBLE);
-        o1.ajouterCompetence(m1);
-        o1.ajouterCompetence(m2);
-        Operateur o2 = new Operateur("OP110", "Bernard", "Paul", EtatOperateur.OCCUPE);
-        o2.ajouterCompetence(m3);
-        o2.ajouterCompetence(m5);
-        Operateur o3 = new Operateur("OP103", "Durand", "Sofia", EtatOperateur.ABSENT);
-        o3.ajouterCompetence(m1);
-        o3.ajouterCompetence(m4);
-        operateurs.add(o1);
-        operateurs.add(o2);
-        operateurs.add(o3);
+        a.ajouterOperateur(new Operateur("OP102", "Martin", "Léa", EtatOperateur.DISPONIBLE));
+        a.ajouterCompetence("OP102", "Mach_1");
+        a.ajouterCompetence("OP102", "Mach_2");
+        a.ajouterOperateur(new Operateur("OP110", "Bernard", "Paul", EtatOperateur.OCCUPE));
+        a.ajouterCompetence("OP110", "Mach_3");
+        a.ajouterCompetence("OP110", "Mach_5");
+        a.ajouterOperateur(new Operateur("OP103", "Durand", "Sofia", EtatOperateur.ABSENT));
+        a.ajouterCompetence("OP103", "Mach_1");
+        a.ajouterCompetence("OP103", "Mach_4");
+
+        return a;
     }
 }
-
-
