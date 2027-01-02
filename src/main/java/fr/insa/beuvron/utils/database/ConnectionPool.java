@@ -71,6 +71,7 @@ public class ConnectionPool {
     private static void initForMysql() {
         Class dmysql = com.mysql.cj.jdbc.Driver.class;
         Logger.getGlobal().log(Level.INFO, "Driver mysql {0} found", dmysql.getCanonicalName());
+        config.setDriverClassName("com.mysql.cj.jdbc.Driver");
         config.setJdbcUrl("jdbc:mysql://92.222.25.165:3306/" + LOGIN_SUR_SERVEUR_M3);
         config.setUsername(LOGIN_SUR_SERVEUR_M3);
         config.setPassword(PASS_SUR_SERVEUR_M3);
