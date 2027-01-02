@@ -26,9 +26,9 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.function.ToDoubleFunction;
 
+
 public class Recherches {
 
-    // Garder la première gamme en cas d'égalité. Renvoyer null si aucune ne convient.
     public static Gamme gammeMoinsChere(Produit produit, List<Gamme> gammes) {
         return meilleureGamme(produit, gammes, Gamme::coutGamme);
     }
@@ -45,15 +45,13 @@ public class Recherches {
                 .min(Comparator.comparingDouble(critere)).orElse(null);
     }
 
-    // Une autre machine libre du même type, même si les objets viennent de lectures SQL distinctes.
     public static List<Machine> machinesRemplacement(Machine source, List<Machine> machines) {
         List<Machine> resultat = disponiblesDuType(source.getType(), machines);
         resultat.removeIf(m -> m.getRefMachine().equalsIgnoreCase(source.getRefMachine()));
         return resultat;
     }
 
-    // Criticité structurelle : un seul exemplaire d'un type utilisé par une opération.
-    // Les machines occupées ou arrêtées comptent aussi dans le parc.
+    // Compter aussi les machines occupées ou arrêtées.
     public static List<Machine> machinesCritiques(List<Machine> machines, List<Operation> operations) {
         Map<String, Integer> effectifs = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
         for (Operation op : operations) {
@@ -64,7 +62,6 @@ public class Recherches {
             if (m.getType() != null) effectifs.computeIfPresent(m.getType(), (type, n) -> n + 1);
         }
 
-        // Conserver l'ordre des machines de l'atelier.
         List<Machine> resultat = new ArrayList<>();
         for (Machine m : machines) {
             if (m.getType() != null && effectifs.getOrDefault(m.getType(), 0) == 1) {
@@ -74,7 +71,6 @@ public class Recherches {
         return resultat;
     }
 
-    // Machines disponibles pour une opération : même type que l'opération, et état DISPONIBLE
     public static List<Machine> machinesDisponibles(Operation operation, List<Machine> machines) {
         return disponiblesDuType(operation.getType(), machines);
     }
@@ -90,7 +86,6 @@ public class Recherches {
         return resultat;
     }
 
-    // Opérateurs compétents pour une machine (option : seulement ceux qui sont disponibles)
     public static List<Operateur> operateursPour(Machine machine, List<Operateur> operateurs,
                                                  boolean seulementDisponibles) {
         List<Operateur> resultat = new ArrayList<>();
@@ -103,7 +98,6 @@ public class Recherches {
         return resultat;
     }
 
-    // Produits dont le code ou la désignation contient le texte (majuscules et minuscules ignorées)
     public static List<Produit> rechercherProduits(List<Produit> produits, String texte) {
         String t = (texte == null) ? "" : texte.trim().toLowerCase();
         List<Produit> resultat = new ArrayList<>();
@@ -125,7 +119,6 @@ public class Recherches {
         return produitsSousSeuil(gammes, dureeMax, Gamme::dureeGamme);
     }
 
-    // Garder chaque produit une seule fois, dès qu'une gamme respecte le seuil.
     private static List<Produit> produitsSousSeuil(List<Gamme> gammes, float seuil,
                                                   ToDoubleFunction<Gamme> critere) {
         List<Produit> resultat = new ArrayList<>();
@@ -138,17 +131,13 @@ public class Recherches {
         return resultat;
     }
 
-    // recherche des produits par code ou désignation
-    public static List<Produit> rechercherProduits(Connection con, String texte)
-            throws SQLException {
-
+    public static List<Produit> rechercherProduits(Connection con, String texte) throws SQLException {
         List<Produit> resultat = new ArrayList<>();
         String critere = "%" + (texte == null ? "" : texte.trim()) + "%";
 
         try (PreparedStatement pst = con.prepareStatement(
                 "SELECT CodeProduit FROM Produit "
                 + "WHERE CodeProduit LIKE ? OR dProduit LIKE ?")) {
-
             pst.setString(1, critere);
             pst.setString(2, critere);
 
@@ -158,21 +147,16 @@ public class Recherches {
                 }
             }
         }
-
         return resultat;
     }
-    // récup des machines dispo pour une opération
-    public static List<Machine> machinesDisponibles(
-            Connection con, Operation operation, int idAtelier)
-            throws SQLException {
 
+    public static List<Machine> machinesDisponibles(Connection con, Operation operation, int idAtelier) throws SQLException {
         List<Machine> resultat = new ArrayList<>();
 
         try (PreparedStatement pst = con.prepareStatement(
                 "SELECT m.RefEquipement FROM Machine m "
                 + "JOIN Equipement e ON m.RefEquipement = e.RefEquipement "
                 + "WHERE m.Type = ? AND m.Etat = ? AND e.idAtelier = ?")) {
-
             pst.setString(1, operation.getType());
             pst.setString(2, "DISPONIBLE");
             pst.setInt(3, idAtelier);
@@ -183,14 +167,11 @@ public class Recherches {
                 }
             }
         }
-
         return resultat;
     }
-    // récup des opérateurs compétents sur une machine
-    public static List<Operateur> operateursPour(
-            Connection con, Machine machine, boolean seulementDisponibles)
+    // Utiliser Occupe si l’état est absent.
+    public static List<Operateur> operateursPour(Connection con, Machine machine, boolean seulementDisponibles)
             throws SQLException {
-
         List<Operateur> resultat = new ArrayList<>();
 
         try (PreparedStatement pst = con.prepareStatement(
@@ -200,7 +181,6 @@ public class Recherches {
                 + "AND (? = FALSE OR COALESCE(o.Etat, "
                 + "CASE WHEN o.Occupe = 1 THEN 'OCCUPE' "
                 + "ELSE 'DISPONIBLE' END) = 'DISPONIBLE')")) {
-
             pst.setString(1, machine.getRefMachine());
             pst.setBoolean(2, seulementDisponibles);
 
@@ -210,34 +190,18 @@ public class Recherches {
                 }
             }
         }
-
         return resultat;
     }
-    // calcul de la durée totale en heures
-    public static float dureeGamme(Connection con, String refGamme)
-            throws SQLException {
 
-        try (PreparedStatement pst = con.prepareStatement(
-                "SELECT COALESCE(SUM(o.DureeOperation), 0) "
+    public static float dureeGamme(Connection con, String refGamme) throws SQLException {
+        String sql = "SELECT COALESCE(SUM(o.DureeOperation), 0) "
                 + "FROM Gamme_Operation go "
                 + "JOIN Operation o ON go.RefOperation = o.RefOperation "
-                + "WHERE go.RefGamme = ?")) {
-
-            pst.setString(1, refGamme);
-
-            try (ResultSet rs = pst.executeQuery()) {
-                if (rs.next()) {
-                    return rs.getFloat(1);
-                }
-            }
-        }
-
-        return 0;
+                + "WHERE go.RefGamme = ?";
+        return totalGamme(con, sql, refGamme);
     }
-    // calcul du coût total de la gamme
-    public static float coutGamme(Connection con, String refGamme)
-            throws SQLException {
 
+    public static float coutGamme(Connection con, String refGamme) throws SQLException {
         String sql = "SELECT COALESCE(SUM(o.DureeOperation "
                 + "* COALESCE(m.Cout, pc.CoutPoste, 0)), 0) "
                 + "FROM Gamme_Operation go "
@@ -250,19 +214,15 @@ public class Recherches {
                 + "GROUP BY pm.RefPoste"
                 + ") pc ON o.RefEquipement = pc.RefPoste "
                 + "WHERE go.RefGamme = ?";
+        return totalGamme(con, sql, refGamme);
+    }
 
+    private static float totalGamme(Connection con, String sql, String refGamme) throws SQLException {
         try (PreparedStatement pst = con.prepareStatement(sql)) {
-
             pst.setString(1, refGamme);
-
             try (ResultSet rs = pst.executeQuery()) {
-                if (rs.next()) {
-                    return rs.getFloat(1);
-                }
+                return rs.next() ? rs.getFloat(1) : 0;
             }
         }
-
-        return 0;
     }
 }
-

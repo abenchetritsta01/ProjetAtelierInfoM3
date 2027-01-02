@@ -27,8 +27,7 @@ import java.sql.*;
 import java.util.ArrayList;
 import java.util.List;
 
-// Un événement du carnet de maintenance : un arrêt ou un redémarrage d'une machine.
-// Comparable : permet de trier les événements par date avec Collections.sort(...)
+
 public class EvenementMachine implements Comparable<EvenementMachine> {
 
     private String refMachine;
@@ -46,7 +45,6 @@ public class EvenementMachine implements Comparable<EvenementMachine> {
         this.cause = cause;
     }
 
-    // Tri par date, du plus ancien au plus récent
     @Override
     public int compareTo(EvenementMachine autre) {
         return this.dateHeure.compareTo(autre.dateHeure);
@@ -71,8 +69,7 @@ public class EvenementMachine implements Comparable<EvenementMachine> {
     public String getCause() {
         return cause;
     }
-    
-    // sauvegarde d'un événement
+
     public void saveInDB(Connection con) throws SQLException {
         try (PreparedStatement pst = con.prepareStatement(
                 "INSERT INTO EvenementMachine "
@@ -88,10 +85,8 @@ public class EvenementMachine implements Comparable<EvenementMachine> {
         }
     }
 
-    // récupération de l'historique
-    public static List<EvenementMachine> findAll(Connection con)
-            throws SQLException {
-
+    // Départager les événements simultanés par ordre d’insertion.
+    public static List<EvenementMachine> findAll(Connection con) throws SQLException {
         List<EvenementMachine> resultat = new ArrayList<>();
 
         try (PreparedStatement pst = con.prepareStatement(
@@ -111,4 +106,3 @@ public class EvenementMachine implements Comparable<EvenementMachine> {
         return resultat;
     }
 }
-

@@ -22,12 +22,11 @@ package fr.insa.toto.fiabilite;
  *
  * @author Anne-Rose
  */
-// Le résultat du calcul pour une machine
 public class ResultatFiabilite {
 
     private String refMachine;
-    private long minutesArret;     // temps d'arrêt, en minutes d'ouverture
-    private double fiabilite;      // entre 0 et 1 (1 = 100 %)
+    private long minutesArret; // pendant les heures d’ouverture
+    private double fiabilite; // de 0 à 1
 
     public ResultatFiabilite(String refMachine, long minutesArret, double fiabilite) {
         this.refMachine = refMachine;

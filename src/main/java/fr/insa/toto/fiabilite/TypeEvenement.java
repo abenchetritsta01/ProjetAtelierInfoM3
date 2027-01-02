@@ -23,7 +23,7 @@ package fr.insa.toto.fiabilite;
  * @author Anne-Rose
  */
 public enum TypeEvenement {
-    ARRET,        // "A" dans le carnet de maintenance
-    DEMARRAGE     // "D" dans le carnet de maintenance
+    ARRET,        // A dans le carnet de maintenance
+    DEMARRAGE     // D dans le carnet de maintenance
     
 }
