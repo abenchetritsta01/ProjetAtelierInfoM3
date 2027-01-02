@@ -26,48 +26,31 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+
+
 public class Operation {
 
-    private String refOperation;
+    private final String refOperation;
     private String dOperation;
-    private String type;               // type d'opération (Découpe, Perçage...) : une machine ne fait qu'un type
-    private Equipement equipement;     // la machine ou le poste qui réalise l'opération
-    private float dureeOperation;     // durée en heures
+    private String type;
+    private Equipement equipement;
+    private float dureeOperation; // en heures
 
-    public Operation() {
-    }
-
-    // Ancien constructeur (sans type) : conservé pour ne rien casser
-    public Operation(String refOperation, String dOperation,
+    public Operation(String refOperation, String dOperation, String type,
                      Equipement equipement, float dureeOperation) {
         this.refOperation = refOperation;
         this.dOperation = dOperation;
         this.equipement = equipement;
         this.dureeOperation = dureeOperation;
-    }
-
-    // Nouveau constructeur, avec le type d'opération
-    public Operation(String refOperation, String dOperation, String type,
-                     Equipement equipement, float dureeOperation) {
-        this(refOperation, dOperation, equipement, dureeOperation);
         this.type = type;
     }
 
-    // Coût de l'opération = coût horaire de l'équipement x durée de l'opération
     public float getCout() {
-        if (equipement == null) {
-            return 0;
-        }
-        return equipement.getCoutHoraire() * dureeOperation;
+        return equipement == null ? 0 : equipement.getCoutHoraire() * dureeOperation;
     }
 
-    //getter et setter
     public String getRefOperation() {
         return refOperation;
-    }
-
-    public void setRefOperation(String refOperation) {
-        this.refOperation = refOperation;
     }
 
     public String getdOperation() {
@@ -94,7 +77,6 @@ public class Operation {
         this.equipement = equipement;
     }
 
-    // Référence de l'équipement (comme dans la consigne)
     public String getRefEquipement() {
         return (equipement == null) ? null : equipement.getRefEquipement();
     }
@@ -106,7 +88,7 @@ public class Operation {
     public void setDureeOperation(float dureeOperation) {
         this.dureeOperation = dureeOperation;
     }
-    // ajout de l'opération
+
     public void saveInDB(Connection con) throws SQLException {
         try (PreparedStatement pst = con.prepareStatement(
                 "INSERT INTO Operation "
@@ -122,7 +104,6 @@ public class Operation {
         }
     }
 
-    // modif de l'opération
     public void updateInDB(Connection con) throws SQLException {
         try (PreparedStatement pst = con.prepareStatement(
                 "UPDATE Operation SET dOperation = ?, DureeOperation = ?, "
@@ -137,7 +118,6 @@ public class Operation {
         }
     }
 
-    // suppr de l'opération
     public void deleteInDB(Connection con) throws SQLException {
         try (PreparedStatement pst = con.prepareStatement(
                 "DELETE FROM Operation WHERE RefOperation = ?")) {
@@ -146,7 +126,6 @@ public class Operation {
         }
     }
 
-    // récup de l'opération
     public static Operation findByRef(Connection con, String ref)
             throws SQLException {
 
@@ -161,7 +140,6 @@ public class Operation {
                     String refEq = rs.getString("RefEquipement");
                     Equipement eq = null;
 
-                    // récup de la machine ou du poste associé
                     if (refEq != null) {
                         eq = Machine.findByRef(con, refEq);
 
@@ -183,4 +161,3 @@ public class Operation {
         return null;
     }
     }
-

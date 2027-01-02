@@ -26,12 +26,17 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 
+
 public abstract class Equipement {
 
     private String refEquipement;
     private String dEquipement;
-    // id de l'atelier associé
     private int idAtelier = 1;
+
+    protected Equipement(String refEquipement, String dEquipement) {
+        this.refEquipement = refEquipement;
+        this.dEquipement = dEquipement;
+    }
 
     public int getIdAtelier() {
         return idAtelier;
@@ -41,18 +46,8 @@ public abstract class Equipement {
         this.idAtelier = idAtelier;
     }
 
-    public Equipement() {
-    }
-
-    public Equipement(String refEquipement, String dEquipement) {
-        this.refEquipement = refEquipement;
-        this.dEquipement = dEquipement;
-    }
-
-    // Coût horaire de l'équipement : chaque sous-classe (Machine, Poste) le calcule à sa façon
     public abstract float getCoutHoraire();
 
-    //getter
     public String getRefEquipement() {
         return refEquipement;
     }
@@ -61,7 +56,6 @@ public abstract class Equipement {
         return dEquipement;
     }
 
-    //setter
     public void setRefEquipement(String refEquipement) {
         this.refEquipement = refEquipement;
     }
@@ -69,7 +63,7 @@ public abstract class Equipement {
     public void setdEquipement(String dEquipement) {
         this.dEquipement = dEquipement;
     }
-    // ajout de l'équipement dans la bdd
+
     public void saveInDB(Connection con) throws SQLException {
         try (PreparedStatement insert = con.prepareStatement(
                 "INSERT INTO Equipement (RefEquipement, idAtelier, dEquipement) VALUES (?, ?, ?)")) {
@@ -81,7 +75,6 @@ public abstract class Equipement {
         }
     }
 
-    // modif de l'équipement
     public void updateInDB(Connection con) throws SQLException {
         try (PreparedStatement update = con.prepareStatement(
                 "UPDATE Equipement SET idAtelier = ?, dEquipement = ? WHERE RefEquipement = ?")) {
@@ -93,7 +86,6 @@ public abstract class Equipement {
         }
     }
 
-    // suppr de l'équipement
     public void deleteInDB(Connection con) throws SQLException {
         try (PreparedStatement delete = con.prepareStatement(
                 "DELETE FROM Equipement WHERE RefEquipement = ?")) {

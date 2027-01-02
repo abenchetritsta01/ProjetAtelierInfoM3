@@ -22,31 +22,26 @@ package fr.insa.toto.model;
  *
  * @author Anne-Rose
  */
+import fr.insa.toto.fiabilite.EvenementMachine;
+import fr.insa.toto.fiabilite.TypeEvenement;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import fr.insa.toto.fiabilite.EvenementMachine;
-import fr.insa.toto.fiabilite.TypeEvenement;
 import java.time.LocalDateTime;
+
 
 public class Machine extends Equipement {
 
-    // refMachine et dMachine sont maintenant hérités de Equipement (refEquipement, dEquipement)
     private String type;
-    private float cout;   // coût horaire
+    private float cout; // coût horaire
     private float x;
     private float y;
     private EtatMachine etat;
 
-    public Machine() {
-        super();
-        this.etat = EtatMachine.DISPONIBLE;
-    }
-
     public Machine(String refMachine, String dMachine,
                    String type, float cout, float x, float y, EtatMachine etat) {
-        super(refMachine, dMachine);   // on transmet la référence et la désignation à la classe mère
+        super(refMachine, dMachine);
         this.type = type;
         this.cout = cout;
         this.x = x;
@@ -59,20 +54,6 @@ public class Machine extends Equipement {
         return cout;
     }
 
-    public void afficheMachine() {
-        System.out.println("Machine " + getRefMachine() + " (" + getdMachine() + "), type = " + type
-                + ", coût horaire = " + cout + ", position = (" + x + ", " + y + "), état = " + etat);
-    }
-
-    public void modifierMachine() {
-        // à faire
-    }
-
-    public void supprimerMachine() {
-        // à faire
-    }
-
-    //getter et setter
     public String getRefMachine() {
         return getRefEquipement();
     }
@@ -128,14 +109,12 @@ public class Machine extends Equipement {
     public void setEtat(EtatMachine etat) {
         this.etat = etat;
     }
-    // ajout de la machine dans la bdd
+
     @Override
     public void saveInDB(Connection con) throws SQLException {
 
-        // ajout dans la table équipement
         super.saveInDB(con);
 
-        // ajout dans la table machine
         try (PreparedStatement insert = con.prepareStatement(
                 "INSERT INTO Machine (RefEquipement, Type, Cout, X, Y, Etat) VALUES (?, ?, ?, ?, ?, ?)")) {
 
@@ -150,7 +129,6 @@ public class Machine extends Equipement {
         enregistrerEtat(con);
     }
 
-    // modif de la machine
     @Override
     public void updateInDB(Connection con) throws SQLException {
         Machine ancienne = Machine.findByRef(con, getRefMachine());
@@ -167,13 +145,13 @@ public class Machine extends Equipement {
             update.setString(6, this.getRefMachine());
             update.executeUpdate();
         }
+        // Enregistrer uniquement les arrêts et les redémarrages.
         if (ancienne != null
-        && estArretee(ancienne.getEtat()) != estArretee(getEtat())) {
-        enregistrerEtat(con);
+                && estArretee(ancienne.getEtat()) != estArretee(getEtat())) {
+            enregistrerEtat(con);
         }
     }
 
-    // suppr de la machine
     @Override
     public void deleteInDB(Connection con) throws SQLException {
 
@@ -184,11 +162,9 @@ public class Machine extends Equipement {
             delete.executeUpdate();
         }
 
-        // suppr dans la table équipement
         super.deleteInDB(con);
     }
 
-    // récup d'une machine à partir de sa ref
     public static Machine findByRef(Connection con, String ref)
             throws SQLException {
 
@@ -221,9 +197,9 @@ public class Machine extends Equipement {
 
         return null;
     }
+
     private static boolean estArretee(EtatMachine etat) {
-    return etat == EtatMachine.PANNE
-            || etat == EtatMachine.MAINTENANCE;
+        return etat == EtatMachine.PANNE || etat == EtatMachine.MAINTENANCE;
     }
 
     private void enregistrerEtat(Connection con) throws SQLException {

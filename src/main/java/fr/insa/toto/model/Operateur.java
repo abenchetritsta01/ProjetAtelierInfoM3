@@ -22,11 +22,12 @@ package fr.insa.toto.model;
  *
  * @author Anne-Rose
  */
-import java.util.ArrayList;
+
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
 
 
 public class Operateur {
@@ -34,41 +35,22 @@ public class Operateur {
     private String code;
     private String nom;
     private String prenom;
-    private String competences;     // ANCIEN champ (texte) : à supprimer quand les tables seront validées
-    private boolean occupe;         // ANCIEN champ : remplacé par etat
-    private EtatOperateur etat = EtatOperateur.DISPONIBLE;                  // disponible / occupé / absent
-    private ArrayList<Machine> machinesCompetentes = new ArrayList<>();     // machines que l'opérateur sait utiliser
+    private EtatOperateur etat;
+    private final ArrayList<Machine> machinesCompetentes = new ArrayList<>();
 
-    public Operateur() {
-    }
-
-    // Ancien constructeur : conservé pour ne rien casser
-    public Operateur(String code, String nom, String prenom,
-                     String competences, boolean occupe) {
-        this.code = code;
-        this.nom = nom;
-        this.prenom = prenom;
-        this.competences = competences;
-        this.occupe = occupe;
-        this.etat = occupe ? EtatOperateur.OCCUPE : EtatOperateur.DISPONIBLE;
-    }
-
-    // Nouveau constructeur
-    public Operateur(String code, String nom, String prenom, EtatOperateur etat) {
+   public Operateur(String code, String nom, String prenom, EtatOperateur etat) {
         this.code = code;
         this.nom = nom;
         this.prenom = prenom;
         this.etat = etat;
     }
 
-    // Ajoute une machine à la liste des compétences (sans doublon)
     public void ajouterCompetence(Machine machine) {
         if (!estCompetentSur(machine)) {
             machinesCompetentes.add(machine);
         }
     }
 
-    // Vrai si l'opérateur sait utiliser cette machine (on compare les références)
     public boolean estCompetentSur(Machine machine) {
         for (Machine m : machinesCompetentes) {
             if (m.getRefMachine() != null && m.getRefMachine().equals(machine.getRefMachine())) {
@@ -102,25 +84,6 @@ public class Operateur {
         this.prenom = prenom;
     }
 
-    public String getCompetences() {
-        return competences;
-    }
-
-    public void setCompetences(String competences) {
-        this.competences = competences;
-    }
-
-    public boolean isOccupe() {
-        return etat == EtatOperateur.OCCUPE;
-    }
-
-   
-        public void setOccupe(boolean occupe) {
-    this.occupe = occupe;
-    this.etat = occupe ? EtatOperateur.OCCUPE : EtatOperateur.DISPONIBLE;
-}
-    
-
     public EtatOperateur getEtat() {
         return etat;
     }
@@ -133,10 +96,6 @@ public class Operateur {
         return machinesCompetentes;
     }
 
-    public void setMachinesCompetentes(ArrayList<Machine> machinesCompetentes) {
-        this.machinesCompetentes = machinesCompetentes;
-    }
-    // ajout de l'opérateur
     public void saveInDB(Connection con) throws SQLException {
         try (PreparedStatement pst = con.prepareStatement(
                 "INSERT INTO Operateur (Code, Nom, Prenom, Occupe, Etat) "
@@ -153,13 +112,16 @@ public class Operateur {
         saveCompetences(con);
     }
 
-    // maj des compétences
-    private void saveCompetences(Connection con) throws SQLException {
+    private void supprimerLiensMachines(Connection con) throws SQLException {
         try (PreparedStatement pst = con.prepareStatement(
                 "DELETE FROM Operateur_Machine WHERE CodeOperateur = ?")) {
             pst.setString(1, getCode());
             pst.executeUpdate();
         }
+    }
+
+    private void saveCompetences(Connection con) throws SQLException {
+        supprimerLiensMachines(con);
 
         try (PreparedStatement pst = con.prepareStatement(
                 "INSERT INTO Operateur_Machine (CodeOperateur, RefMachine) "
@@ -173,7 +135,6 @@ public class Operateur {
         }
     }
 
-    // modif de l'opérateur
     public void updateInDB(Connection con) throws SQLException {
         try (PreparedStatement pst = con.prepareStatement(
                 "UPDATE Operateur SET Nom = ?, Prenom = ?, Occupe = ?, Etat = ? "
@@ -190,13 +151,8 @@ public class Operateur {
         saveCompetences(con);
     }
 
-    // suppr de l'opérateur
     public void deleteInDB(Connection con) throws SQLException {
-        try (PreparedStatement pst = con.prepareStatement(
-                "DELETE FROM Operateur_Machine WHERE CodeOperateur = ?")) {
-            pst.setString(1, getCode());
-            pst.executeUpdate();
-        }
+        supprimerLiensMachines(con);
 
         try (PreparedStatement pst = con.prepareStatement(
                 "DELETE FROM Operateur WHERE Code = ?")) {
@@ -205,7 +161,6 @@ public class Operateur {
         }
     }
 
-    // récup de l'opérateur et de ses compétences
     public static Operateur findByRef(Connection con, String code)
             throws SQLException {
 

@@ -22,23 +22,18 @@ package fr.insa.toto.model;
  *
  * @author Anne-Rose
  */
-import java.util.ArrayList;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
 
 public class Gamme {
 
-    private String refGamme;
-    private Produit produit;   // le produit fabriqué avec cette gamme
-    private ArrayList<Operation> listeOperations;
-    private ArrayList<Equipement> listeEquipements;
-
-    public Gamme() {
-        this.listeOperations = new ArrayList<>();
-        this.listeEquipements = new ArrayList<>();
-    }
+    private final String refGamme;
+    private Produit produit;
+    private final ArrayList<Operation> listeOperations;
+    private final ArrayList<Equipement> listeEquipements;
 
     public Gamme(String refGamme) {
         this.refGamme = refGamme;
@@ -46,15 +41,6 @@ public class Gamme {
         this.listeEquipements = new ArrayList<>();
     }
 
-    public Gamme(String refGamme,
-                 ArrayList<Operation> listeOperations,
-                 ArrayList<Equipement> listeEquipements) {
-        this.refGamme = refGamme;
-        this.listeOperations = (listeOperations != null) ? listeOperations : new ArrayList<>();
-        this.listeEquipements = (listeEquipements != null) ? listeEquipements : new ArrayList<>();
-    }
-
-    // Ajoute une opération, et son équipement s'il n'est pas déjà dans la liste
     public void ajouterOperation(Operation operation) {
         listeOperations.add(operation);
         Equipement eq = operation.getEquipement();
@@ -63,28 +49,6 @@ public class Gamme {
         }
     }
 
-    public void creerGamme() {
-        // à faire
-    }
-
-    public void modifierGamme() {
-        // à faire
-    }
-
-    public void supprimerGamme() {
-        // à faire
-    }
-
-    // Affiche la liste des équipements utilisés par la gamme
-    public void afficheGamme() {
-        System.out.println("Gamme " + refGamme
-                + (produit != null ? " (produit : " + produit.getCodeProduit() + ")" : ""));
-        for (Equipement eq : listeEquipements) {
-            System.out.println("   - " + eq.getRefEquipement() + " : " + eq.getdEquipement());
-        }
-    }
-
-    // Coût de la gamme = somme des coûts de ses opérations
     public float coutGamme() {
         float total = 0;
         for (Operation op : listeOperations) {
@@ -93,7 +57,6 @@ public class Gamme {
         return total;
     }
 
-    // Durée de la gamme = somme des durées de ses opérations (opérations l'une après l'autre)
     public float dureeGamme() {
         float total = 0;
         for (Operation op : listeOperations) {
@@ -102,13 +65,8 @@ public class Gamme {
         return total;
     }
 
-    //getter et setter
     public String getRefGamme() {
         return refGamme;
-    }
-
-    public void setRefGamme(String refGamme) {
-        this.refGamme = refGamme;
     }
 
     public Produit getProduit() {
@@ -123,18 +81,10 @@ public class Gamme {
         return listeOperations;
     }
 
-    public void setListeOperations(ArrayList<Operation> listeOperations) {
-        this.listeOperations = listeOperations;
-    }
-
     public ArrayList<Equipement> getListeEquipements() {
         return listeEquipements;
     }
 
-    public void setListeEquipements(ArrayList<Equipement> listeEquipements) {
-        this.listeEquipements = listeEquipements;
-    }
-    // ajout de la gamme
     public void saveInDB(Connection con) throws SQLException {
         try (PreparedStatement pst = con.prepareStatement(
                 "INSERT INTO Gamme (RefGamme, CodeProduit) VALUES (?, ?)")) {
@@ -148,13 +98,17 @@ public class Gamme {
         saveOperations(con);
     }
 
-    // maj des opérations et de leur ordre
-    private void saveOperations(Connection con) throws SQLException {
+    private void supprimerLiensOperations(Connection con) throws SQLException {
         try (PreparedStatement pst = con.prepareStatement(
                 "DELETE FROM Gamme_Operation WHERE RefGamme = ?")) {
             pst.setString(1, getRefGamme());
             pst.executeUpdate();
         }
+    }
+
+    // Conserver l’ordre de fabrication.
+    private void saveOperations(Connection con) throws SQLException {
+        supprimerLiensOperations(con);
 
         try (PreparedStatement pst = con.prepareStatement(
                 "INSERT INTO Gamme_Operation "
@@ -173,7 +127,6 @@ public class Gamme {
         }
     }
 
-    // modif de la gamme
     public void updateInDB(Connection con) throws SQLException {
         try (PreparedStatement pst = con.prepareStatement(
                 "UPDATE Gamme SET CodeProduit = ? WHERE RefGamme = ?")) {
@@ -187,13 +140,8 @@ public class Gamme {
         saveOperations(con);
     }
 
-    // suppr de la gamme
     public void deleteInDB(Connection con) throws SQLException {
-        try (PreparedStatement pst = con.prepareStatement(
-                "DELETE FROM Gamme_Operation WHERE RefGamme = ?")) {
-            pst.setString(1, getRefGamme());
-            pst.executeUpdate();
-        }
+        supprimerLiensOperations(con);
 
         try (PreparedStatement pst = con.prepareStatement(
                 "DELETE FROM Gamme WHERE RefGamme = ?")) {
@@ -202,7 +150,6 @@ public class Gamme {
         }
     }
 
-    // récup de la gamme et de ses opérations
     public static Gamme findByRef(Connection con, String ref)
             throws SQLException {
 

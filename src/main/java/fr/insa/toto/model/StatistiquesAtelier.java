@@ -24,7 +24,6 @@ package fr.insa.toto.model;
  */
 import java.util.List;
 
-/** État de l'atelier au moment du calcul. Recalculer après chaque changement. */
 public record StatistiquesAtelier(int disponibles, int occupees, int enPanne,
                                  int enMaintenance, int operateursDisponibles) {
 
@@ -47,7 +46,7 @@ public record StatistiquesAtelier(int disponibles, int occupees, int enPanne,
         return new StatistiquesAtelier(libres, occupees, pannes, maintenance, operateursLibres);
     }
 
-    // Pourcentage de machines en état de fonctionner, y compris celles déjà occupées.
+    // Inclure les machines occupées.
     public double tauxOperationnel() {
         int total = disponibles + occupees + enPanne + enMaintenance;
         return total == 0 ? 0.0 : 100.0 * (disponibles + occupees) / total;

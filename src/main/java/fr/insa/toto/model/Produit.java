@@ -26,28 +26,16 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+
 public class Produit {
 
     private String codeProduit;
     private String dproduit;
 
-    public Produit() {
-    }
-    
     public Produit(String codeProduit, String dproduit) {
-    this.codeProduit = codeProduit;
-    this.dproduit = dproduit;
-}
-
-    public void afficheProduit() {
+        this.codeProduit = codeProduit;
+        this.dproduit = dproduit;
     }
-
-    public void modifierProduit() {
-    }
-
-    public void supprimerProduit() {
-    }
-    //getter et setter
 
     public String getCodeProduit() {
         return codeProduit;
@@ -64,7 +52,7 @@ public class Produit {
     public void setDproduit(String dproduit) {
         this.dproduit = dproduit;
     }
-    // ajout du produit
+
     public void saveInDB(Connection con) throws SQLException {
         try (PreparedStatement pst = con.prepareStatement(
                 "INSERT INTO Produit (CodeProduit, dProduit) VALUES (?, ?)")) {
@@ -74,7 +62,6 @@ public class Produit {
         }
     }
 
-    // modif du produit
     public void updateInDB(Connection con) throws SQLException {
         try (PreparedStatement pst = con.prepareStatement(
                 "UPDATE Produit SET dProduit = ? WHERE CodeProduit = ?")) {
@@ -84,7 +71,6 @@ public class Produit {
         }
     }
 
-    // suppr du produit
     public void deleteInDB(Connection con) throws SQLException {
         try (PreparedStatement pst = con.prepareStatement(
                 "DELETE FROM Produit WHERE CodeProduit = ?")) {
@@ -93,7 +79,6 @@ public class Produit {
         }
     }
 
-    // récup du produit
     public static Produit findByRef(Connection con, String code)
             throws SQLException {
 

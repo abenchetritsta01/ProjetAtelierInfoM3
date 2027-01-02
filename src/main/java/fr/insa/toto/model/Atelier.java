@@ -37,22 +37,14 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-/**
- * L'atelier : ses paramètres généraux (nom, adresse) et tout ce qu'il contient.
- * C'est dans cette classe que se font les ajouts, modifications et suppressions,
- * avec les vérifications (une erreur = une IllegalArgumentException au message clair).
- */
+/** @author Anne-Rose */
 public class Atelier {
 
-    // Paramètres généraux
     private String nom;
     private String adresse;
 
-    // Identifiant de l'atelier dans la bdd
     private int idAtelier = 1;
 
-    // Le contenu de l'atelier. Le nombre de machines (ou d'opérateurs) n'est écrit nulle part :
-    // c'est simplement la taille de la liste, donc il évolue quand on ajoute ou supprime.
     private final ArrayList<Machine> machines = new ArrayList<>();
     private final ArrayList<Poste> postes = new ArrayList<>();
     private final ArrayList<Produit> produits = new ArrayList<>();
@@ -60,7 +52,6 @@ public class Atelier {
     private final ArrayList<Gamme> gammes = new ArrayList<>();
     private final ArrayList<Operateur> operateurs = new ArrayList<>();
 
-    // Le journal des pannes : un événement à chaque arrêt ou redémarrage d'une machine
     private final ArrayList<EvenementMachine> evenements = new ArrayList<>();
 
     public Atelier(String nom, String adresse) {
@@ -69,8 +60,6 @@ public class Atelier {
         this.nom = nom.trim();
         this.adresse = adresse.trim();
     }
-
-    // ===================== Paramètres généraux =====================
 
     public int getIdAtelier() {
         return idAtelier;
@@ -106,10 +95,7 @@ public class Atelier {
         return operateurs.size();
     }
 
-    // ===================== Lecture des listes =====================
-    // Les listes renvoyées sont en lecture seule : pour ajouter ou supprimer, on passe
-    // obligatoirement par les méthodes de cette classe, qui font les vérifications.
-
+    // Consulter les listes sans les modifier.
     public List<Machine> getMachines() {
         return Collections.unmodifiableList(machines);
     }
@@ -138,9 +124,6 @@ public class Atelier {
         return Collections.unmodifiableList(evenements);
     }
 
-    // ===================== Machines =====================
-
-    // Renvoie la machine de cette référence, ou null si elle n'existe pas
     public Machine trouverMachine(String ref) {
         return machines.stream().filter(m -> memeRef(m.getRefMachine(), ref)).findFirst().orElse(null);
     }
@@ -162,13 +145,11 @@ public class Atelier {
         machines.add(machine);
     }
 
-    // La référence ne change pas : c'est elle qui identifie la machine
     public void modifierMachine(String ref, String designation, String type,
                                 float coutHoraire, float x, float y) {
         Machine m = exigerPresent(trouverMachine(ref), "Machine", ref);
         verifierChampsMachine(ref, designation, type, coutHoraire);
 
-        // On ne change pas le type d'une machine si une opération qui l'utilise a un autre type
         for (Operation op : operations) {
             if (memeRef(op.getRefEquipement(), ref) && !type.trim().equalsIgnoreCase(op.getType())) {
                 throw new IllegalArgumentException("Impossible de passer la machine " + m.getRefMachine()
@@ -190,16 +171,10 @@ public class Atelier {
         m.setY(y);
     }
 
-    // Change l'état d'une machine, à l'instant présent
     public void changerEtatMachine(String ref, EtatMachine etat) {
         changerEtatMachine(ref, etat, null, null, LocalDateTime.now());
     }
 
-    /**
-     * Change l'état d'une machine à une date donnée. Si la machine s'arrête (panne ou maintenance)
-     * ou redémarre, un événement est enregistré automatiquement dans le journal des pannes.
-     * Le code de l'opérateur et la cause sont facultatifs (on peut passer null).
-     */
     public void changerEtatMachine(String ref, EtatMachine etat, String codeOperateur,
                                    String cause, LocalDateTime quand) {
         Machine m = exigerPresent(trouverMachine(ref), "Machine", ref);
@@ -212,8 +187,7 @@ public class Atelier {
         boolean etaitArretee = estArretee(m.getEtat());
         boolean devientArretee = estArretee(etat);
 
-        // Un événement n'existe que si la machine passe de « en marche » à « arrêtée » ou l'inverse
-        // (disponible <-> occupée, ou panne <-> maintenance, ne changent rien pour la fiabilité)
+        // Ignorer les changements sans arrêt ni redémarrage.
         if (etaitArretee != devientArretee) {
             EvenementMachine dernier = dernierEvenement(m.getRefMachine());
             if (dernier != null && quand.isBefore(dernier.getDateHeure())) {
@@ -227,9 +201,9 @@ public class Atelier {
             if (cause != null && !cause.trim().isEmpty()) {
                 causeFinale = cause.trim();
             } else if (devientArretee) {
-                causeFinale = etat.name().toLowerCase(); // « panne » ou « maintenance »
+                causeFinale = etat.name().toLowerCase();
             } else {
-                causeFinale = "x"; // comme dans le carnet de l'énoncé
+                causeFinale = "x";
             }
             String operateur = (codeOperateur == null || codeOperateur.trim().isEmpty())
                     ? null : codeOperateur.trim();
@@ -240,7 +214,6 @@ public class Atelier {
 
     public void supprimerMachine(String ref) {
         Machine m = exigerPresent(trouverMachine(ref), "Machine", ref);
-        // On refuse si la machine est encore utilisée quelque part
         for (Poste p : postes) {
             for (Machine pm : p.getListeMachines()) {
                 if (memeRef(pm.getRefMachine(), m.getRefMachine())) {
@@ -255,7 +228,6 @@ public class Atelier {
                         + m.getRefMachine() + " : l'opération " + op.getRefOperation() + " l'utilise.");
             }
         }
-        // Retirer aussi les compétences et événements liés à la machine supprimée.
         for (Operateur o : operateurs) {
             o.getMachinesCompetentes().removeIf(machine -> memeRef(machine.getRefMachine(), m.getRefMachine()));
         }
@@ -263,10 +235,6 @@ public class Atelier {
         machines.remove(m);
     }
 
-    // ===================== Postes =====================
-    // Un poste est un groupe de machines. On le crée à partir des références des machines.
-
-    // Renvoie le poste de cette référence, ou null s'il n'existe pas
     public Poste trouverPoste(String ref) {
         return postes.stream().filter(p -> memeRef(p.getRefPoste(), ref)).findFirst().orElse(null);
     }
@@ -321,8 +289,7 @@ public class Atelier {
         p.retirerMachine(m);
     }
 
-    // Avant un retrait ou un changement de type, vérifier que les opérations
-    // du poste qui dépendent de l'ancien type restent réalisables.
+    // Garder au moins une machine adaptée à chaque opération.
     private void verifierRemplacementMachine(Poste poste, Machine machine) {
         for (Machine autre : poste.getListeMachines()) {
             if (autre != machine && memeRef(autre.getType(), machine.getType())) {
@@ -351,9 +318,6 @@ public class Atelier {
         postes.remove(p);
     }
 
-    // ===================== Produits =====================
-
-    // Renvoie le produit de ce code, ou null s'il n'existe pas
     public Produit trouverProduit(String code) {
         return produits.stream().filter(p -> memeRef(p.getCodeProduit(), code)).findFirst().orElse(null);
     }
@@ -372,7 +336,6 @@ public class Atelier {
         produits.add(produit);
     }
 
-    // Le code ne change pas : c'est lui qui identifie le produit
     public void modifierProduit(String code, String designation) {
         Produit p = exigerPresent(trouverProduit(code), "Produit", code);
         exigerTexte(designation, "La désignation du produit");
@@ -390,9 +353,6 @@ public class Atelier {
         produits.remove(p);
     }
 
-    // ===================== Opérateurs =====================
-
-    // Renvoie l'opérateur de ce code, ou null s'il n'existe pas
     public Operateur trouverOperateur(String code) {
         return operateurs.stream().filter(o -> memeRef(o.getCode(), code)).findFirst().orElse(null);
     }
@@ -411,7 +371,6 @@ public class Atelier {
             throw new IllegalArgumentException("Le code opérateur « " + operateur.getCode().trim()
                     + " » existe déjà.");
         }
-        // Les machines qu'il sait utiliser doivent exister dans l'atelier
         for (Machine m : operateur.getMachinesCompetentes()) {
             exigerPresent(trouverMachine(m.getRefMachine()), "Machine", m.getRefMachine());
         }
@@ -419,7 +378,6 @@ public class Atelier {
         operateurs.add(operateur);
     }
 
-    // Le code ne change pas : c'est lui qui identifie l'opérateur
     public void modifierOperateur(String code, String nom, String prenom) {
         Operateur o = exigerPresent(trouverOperateur(code), "Opérateur", code);
         exigerTexte(nom, "Le nom de l'opérateur");
@@ -463,10 +421,6 @@ public class Atelier {
         operateurs.remove(o);
     }
 
-    // ===================== Opérations =====================
-    // Une opération est réalisée par une machine ou un poste (l'« équipement »).
-
-    // Renvoie l'opération de cette référence, ou null si elle n'existe pas
     public Operation trouverOperation(String ref) {
         return operations.stream().filter(op -> memeRef(op.getRefOperation(), ref)).findFirst().orElse(null);
     }
@@ -484,7 +438,6 @@ public class Atelier {
         return op;
     }
 
-    // La référence ne change pas : c'est elle qui identifie l'opération
     public void modifierOperation(String ref, String designation, String type,
                                   String refEquipement, float duree) {
         Operation op = exigerPresent(trouverOperation(ref), "Opération", ref);
@@ -493,7 +446,6 @@ public class Atelier {
         op.setType(type.trim());
         op.setEquipement(equipement);
         op.setDureeOperation(duree);
-        // Si l'équipement a changé, la liste des équipements des gammes concernées doit suivre
         for (Gamme g : gammes) {
             recalculerEquipements(g);
         }
@@ -512,15 +464,10 @@ public class Atelier {
         operations.remove(op);
     }
 
-    // ===================== Gammes =====================
-    // Une gamme fabrique un produit grâce à une suite ordonnée d'opérations.
-
-    // Renvoie la gamme de cette référence, ou null si elle n'existe pas
     public Gamme trouverGamme(String ref) {
         return gammes.stream().filter(g -> memeRef(g.getRefGamme(), ref)).findFirst().orElse(null);
     }
 
-    // Les opérations sont données dans l'ordre où elles s'enchaînent
     public Gamme creerGamme(String ref, String codeProduit, List<String> refsOperations) {
         exigerTexte(ref, "La référence de la gamme");
         if (trouverGamme(ref) != null) {
@@ -545,14 +492,12 @@ public class Atelier {
         return gamme;
     }
 
-    // Change le produit fabriqué par la gamme
     public void modifierGamme(String ref, String codeProduit) {
         Gamme g = exigerPresent(trouverGamme(ref), "Gamme", ref);
         Produit produit = exigerPresent(trouverProduit(codeProduit), "Produit", codeProduit);
         g.setProduit(produit);
     }
 
-    // L'opération est ajoutée à la fin de la gamme
     public void ajouterOperationALaGamme(String refGamme, String refOperation) {
         Gamme g = exigerPresent(trouverGamme(refGamme), "Gamme", refGamme);
         Operation op = exigerPresent(trouverOperation(refOperation), "Opération", refOperation);
@@ -583,9 +528,6 @@ public class Atelier {
         gammes.remove(g);
     }
 
-    // ===================== Fiabilité des machines =====================
-    // Le calcul est dans AnalyseFiabilite : ici on lui donne les machines de l'atelier et le journal.
-
     public List<ResultatFiabilite> calculerFiabilite(LocalDate debut, LocalDate fin) {
         return AnalyseFiabilite.calculer(refsMachines(), evenements, debut, fin);
     }
@@ -598,9 +540,6 @@ public class Atelier {
         return AnalyseFiabilite.calculerAnnee(refsMachines(), evenements, annee);
     }
 
-    // ===================== Base de données (MySQL) =====================
-
-    // Ajout de l'atelier dans la bdd
     public void saveInDB(Connection con) throws SQLException {
         try (PreparedStatement insert = con.prepareStatement(
                 "INSERT INTO Atelier (idAtelier, Nom, Adresse) VALUES (?, ?, ?)")) {
@@ -611,7 +550,6 @@ public class Atelier {
         }
     }
 
-    // Modif des infos de l'atelier
     public void updateInDB(Connection con) throws SQLException {
         try (PreparedStatement update = con.prepareStatement(
                 "UPDATE Atelier SET Nom = ?, Adresse = ? WHERE idAtelier = ?")) {
@@ -622,7 +560,6 @@ public class Atelier {
         }
     }
 
-    // Suppr de l'atelier dans la bdd
     public void deleteInDB(Connection con) throws SQLException {
         try (PreparedStatement delete = con.prepareStatement(
                 "DELETE FROM Atelier WHERE idAtelier = ?")) {
@@ -631,7 +568,6 @@ public class Atelier {
         }
     }
 
-    // Récup d'un atelier à partir de son id
     public static Atelier findById(Connection con, int id) throws SQLException {
         try (PreparedStatement select = con.prepareStatement(
                 "SELECT * FROM Atelier WHERE idAtelier = ?")) {
@@ -649,18 +585,11 @@ public class Atelier {
         return null;
     }
 
-    // ===================== Outils internes =====================
-
-    // Renvoie l'équipement (machine ou poste) de cette référence, ou null s'il n'existe pas
     public Equipement trouverEquipement(String ref) {
         Machine m = trouverMachine(ref);
-        if (m != null) {
-            return m;
-        }
-        return trouverPoste(ref);
+        return m != null ? m : trouverPoste(ref);
     }
 
-    // Vérifie les champs d'une opération et renvoie l'équipement qui la réalise
     private Equipement verifierChampsOperation(String designation, String type,
                                                String refEquipement, float duree) {
         exigerTexte(designation, "La désignation de l'opération");
@@ -669,16 +598,13 @@ public class Atelier {
             throw new IllegalArgumentException("La durée de l'opération doit être supérieure à 0.");
         }
         Equipement equipement = exigerPresent(trouverEquipement(refEquipement), "Équipement", refEquipement);
-        // Une machine ne réalise qu'un seul type d'opération : le type doit correspondre
-        if (equipement instanceof Machine) {
-            Machine m = (Machine) equipement;
+        if (equipement instanceof Machine m) {
             if (!memeRef(m.getType(), type)) {
                 throw new IllegalArgumentException("La machine " + m.getRefMachine() + " est de type « "
                         + m.getType() + " » : elle ne peut pas réaliser une opération de type « "
                         + type.trim() + " ».");
             }
-        } else if (equipement instanceof Poste) {
-            Poste p = (Poste) equipement;
+        } else if (equipement instanceof Poste p) {
             if (p.getListeMachines().stream().noneMatch(m -> memeRef(m.getType(), type))) {
                 throw new IllegalArgumentException("Le poste " + p.getRefPoste()
                         + " ne contient aucune machine de type « " + type.trim() + " ».");
@@ -687,7 +613,7 @@ public class Atelier {
         return equipement;
     }
 
-    // Remet la liste des équipements d'une gamme d'accord avec ses opérations
+    // Reconstituer la liste après une modification de la gamme.
     private void recalculerEquipements(Gamme g) {
         ArrayList<Equipement> equipements = g.getListeEquipements();
         equipements.clear();
@@ -699,12 +625,10 @@ public class Atelier {
         }
     }
 
-    // Une machine est « arrêtée » en panne ou en maintenance ; disponible ou occupée, elle est en marche
     private static boolean estArretee(EtatMachine etat) {
         return etat == EtatMachine.PANNE || etat == EtatMachine.MAINTENANCE;
     }
 
-    // Le plus récent événement de cette machine, ou null s'il n'y en a pas
     private EvenementMachine dernierEvenement(String refMachine) {
         EvenementMachine dernier = null;
         for (EvenementMachine e : evenements) {
@@ -720,7 +644,6 @@ public class Atelier {
         return machines.stream().map(Machine::getRefMachine).toList();
     }
 
-    // Une référence d'équipement est unique, qu'on soit une machine ou un poste
     private boolean referenceEquipementExiste(String ref) {
         return trouverEquipement(ref) != null;
     }
@@ -734,12 +657,11 @@ public class Atelier {
         }
     }
 
-    // Deux références sont identiques si elles sont écrites pareil (majuscules et espaces ignorés)
+    // Ignorer la casse et les espaces en début et fin de référence.
     private static boolean memeRef(String a, String b) {
         return a != null && b != null && a.trim().equalsIgnoreCase(b.trim());
     }
 
-    // Les recherches publiques peuvent renvoyer null. Une modification exige un résultat.
     private static <T> T exigerPresent(T element, String nature, String reference) {
         if (element == null) {
             throw new IllegalArgumentException(nature + " introuvable : " + reference);

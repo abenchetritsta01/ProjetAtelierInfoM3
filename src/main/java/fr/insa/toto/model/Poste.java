@@ -22,36 +22,22 @@ package fr.insa.toto.model;
  *
  * @author Anne-Rose
  */
-import java.util.ArrayList;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
 
 
 public class Poste extends Equipement {
 
-    // refPoste et dPoste sont maintenant hérités de Equipement (refEquipement, dEquipement)
-    private ArrayList<Machine> listeMachines;
-
-    public Poste() {
-        super();
-        this.listeMachines = new ArrayList<>();
-    }
+    private final ArrayList<Machine> listeMachines = new ArrayList<>();
 
     public Poste(String refPoste, String dPoste) {
         super(refPoste, dPoste);
-        this.listeMachines = new ArrayList<>();
     }
 
-    public Poste(String refPoste, String dPoste,
-                 ArrayList<Machine> listeMachines) {
-        super(refPoste, dPoste);
-        this.listeMachines = (listeMachines != null) ? listeMachines : new ArrayList<>();
-    }
-
-    // Coût horaire d'un poste = somme des coûts horaires de ses machines
-    // (hypothèse : toutes les machines du poste tournent pendant l'opération)
+    // Compter toutes les machines du poste.
     @Override
     public float getCoutHoraire() {
         float total = 0;
@@ -61,7 +47,6 @@ public class Poste extends Equipement {
         return total;
     }
 
-    // Modifier la composition du poste
     public void ajouterMachine(Machine machine) {
         if (!listeMachines.contains(machine)) {
             listeMachines.add(machine);
@@ -72,28 +57,8 @@ public class Poste extends Equipement {
         listeMachines.remove(machine);
     }
 
-    public void affichePoste() {
-        System.out.println("Poste " + getRefPoste() + " (" + getdPoste() + ")");
-        for (Machine m : listeMachines) {
-            System.out.println("   - " + m.getRefMachine() + " : " + m.getdMachine());
-        }
-    }
-
-    public void modifierPoste() {
-        // à faire
-    }
-
-    public void supprimerPoste() {
-        // à faire
-    }
-
-    //getter et setter
     public String getRefPoste() {
         return getRefEquipement();
-    }
-
-    public void setRefPoste(String refPoste) {
-        setRefEquipement(refPoste);
     }
 
     public String getdPoste() {
@@ -108,10 +73,6 @@ public class Poste extends Equipement {
         return listeMachines;
     }
 
-    public void setListeMachines(ArrayList<Machine> listeMachines) {
-        this.listeMachines = listeMachines;
-    }
-    // ajout du poste dans la bdd
     @Override
     public void saveInDB(Connection con) throws SQLException {
         super.saveInDB(con);
@@ -125,13 +86,16 @@ public class Poste extends Equipement {
         saveMachines(con);
     }
 
-    // maj de la liste des machines du poste
-    private void saveMachines(Connection con) throws SQLException {
+    private void supprimerLiensMachines(Connection con) throws SQLException {
         try (PreparedStatement pst = con.prepareStatement(
                 "DELETE FROM Poste_Machine WHERE RefPoste = ?")) {
             pst.setString(1, getRefPoste());
             pst.executeUpdate();
         }
+    }
+
+    private void saveMachines(Connection con) throws SQLException {
+        supprimerLiensMachines(con);
 
         try (PreparedStatement pst = con.prepareStatement(
                 "INSERT INTO Poste_Machine (RefPoste, RefMachine) VALUES (?, ?)")) {
@@ -143,21 +107,15 @@ public class Poste extends Equipement {
         }
     }
 
-    // modif du poste
     @Override
     public void updateInDB(Connection con) throws SQLException {
         super.updateInDB(con);
         saveMachines(con);
     }
 
-    // suppr du poste
     @Override
     public void deleteInDB(Connection con) throws SQLException {
-        try (PreparedStatement pst = con.prepareStatement(
-                "DELETE FROM Poste_Machine WHERE RefPoste = ?")) {
-            pst.setString(1, getRefPoste());
-            pst.executeUpdate();
-        }
+        supprimerLiensMachines(con);
 
         try (PreparedStatement pst = con.prepareStatement(
                 "DELETE FROM Poste WHERE RefEquipement = ?")) {
@@ -168,7 +126,6 @@ public class Poste extends Equipement {
         super.deleteInDB(con);
     }
 
-    // récup du poste et de ses machines
     public static Poste findByRef(Connection con, String ref)
             throws SQLException {
 
